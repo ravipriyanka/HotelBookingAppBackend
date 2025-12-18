@@ -12,7 +12,9 @@ const tboRoutes = require('./routes/tboRoutes');
 const authRoutes = require('./routes/authRoutes');
 const profileRoutes = require('./routes/profileRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
-const notificationRoutes = require('./routes/notificationRoutes');   // <-- fixed path
+const notificationRoutes = require('./routes/notificationRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+   // <-- fixed path
 
 const app = express();
 
@@ -27,6 +29,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/profile', paymentRoutes);
 app.use('/api', notificationRoutes);          // POST /api/notifications
+app.use('/api/admin', adminRoutes);
+
 
 // Home route - API Documentation
 app.get('/', (req, res) => {
