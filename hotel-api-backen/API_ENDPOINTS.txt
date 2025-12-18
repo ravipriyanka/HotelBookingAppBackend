@@ -65,7 +65,7 @@ Headers:
     Content-Type: application/json
 Body:
 {
-    "email": "john.doe@gmail.com"
+    "email": "john.doe@gmail.com" 
 }
 
 
