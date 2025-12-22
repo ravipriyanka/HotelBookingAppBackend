@@ -8,12 +8,28 @@ const { createUsersTable } = require('./models/userModel');
 
 // Import routes
 const googleRoutes = require('./routes/googleRoutes');
-const tboRoutes = require('./routes/tboRoutes');
+const tboRoutes = require("./tbo/tboRoutes");
 const authRoutes = require('./routes/authRoutes');
 const profileRoutes = require('./routes/profileRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const dashboardRoutes = require('./routes/dashboardRoutes');
+const bookingRoutes = require('./routes/bookingRoutes');
+const adminPaymentRoutes = require('./routes/adminPaymentRoutes');
+const customerRoutes = require('./routes/customerRoutes');
+const settingsRoutes = require('./routes/settingsRoutes');
+const hotelRoutes = require('./routes/hotelRoutes');
+const supportRoutes = require('./routes/supportRoutes');
+const reviewRoutes = require('./routes/reviewRoutes');
+//const tboRoutes = require("./tbo/tboRoutes");
+
+
+
+
+
+
+
    // <-- fixed path
 
 const app = express();
@@ -24,12 +40,30 @@ app.use(express.json());
 
 // Routes
 app.use('/api/google', googleRoutes);
-app.use('/api/tbo', tboRoutes);
+app.use("/api/tbo", tboRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/profile', paymentRoutes);
 app.use('/api', notificationRoutes);          // POST /api/notifications
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin/dashboard', dashboardRoutes);
+app.use('/api/admin/bookings', bookingRoutes);
+app.use('/api/admin/payments', adminPaymentRoutes);
+app.use('/api/admin/customers', customerRoutes);
+app.use('/api/admin/settings', settingsRoutes);
+app.use('/api', hotelRoutes);
+app.use('/api', bookingRoutes); 
+app.use('/api/admin/settings', require('./routes/settingsRoutes'));
+app.use('/api/admin/support', supportRoutes);
+app.use('/api/admin/reviews', reviewRoutes);
+
+
+
+
+
+
+
+
 
 
 // Home route - API Documentation

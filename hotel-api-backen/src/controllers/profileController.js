@@ -7,7 +7,7 @@ const profileController = {
     async getProfile(req, res) {
         try {
             const user = req.user;
-
+            
             res.json({
                 success: true,
                 message: 'Profile retrieved',

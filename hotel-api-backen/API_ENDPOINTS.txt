@@ -236,7 +236,6 @@ GET http://localhost:3000/api/google/autocomplete?input=dub
 ----------------
 GET http://localhost:3000/api/google/details/ChIJN1t_tDeuEmsRUsoyG83frY4
 
-
 5. NEARBY HOTELS
 ----------------
 GET http://localhost:3000/api/google/nearby?lat=25.2048&lng=55.2708&radius=5000
@@ -375,6 +374,50 @@ GET http://localhost:3000/api/tbo/cities/AE
 9. GET COUNTRIES
 ----------------
 GET http://localhost:3000/api/tbo/countries
+
+============================================================
+ADMIN API (JWT Protected)
+============================================================
+
+1 ADMIN LOGIN
+--------------
+POST /api/admin/login
+
+
+2 DASHBOARD STATS
+------------------
+GET /api/admin/dashboard
+
+
+3 BOOKINGS MANAGEMENT
+----------------------
+GET    /api/admin/bookings
+PUT    /api/admin/bookings/:id/status
+DELETE /api/admin/bookings/:id
+
+
+4 USERS MANAGEMENT
+-------------------
+GET /api/admin/users
+GET /api/admin/users/:id
+
+
+5 PAYMENTS
+-----------
+GET /api/admin/payments
+
+
+6 REVIEWS
+----------
+GET /api/admin/reviews
+PUT /api/admin/reviews/:id/status
+
+
+7 CUSTOMER SUPPORT
+-------------------
+GET  /api/admin/support/tickets
+POST /api/admin/support/reply
+GET  /api/admin/support/categories
 
 
 

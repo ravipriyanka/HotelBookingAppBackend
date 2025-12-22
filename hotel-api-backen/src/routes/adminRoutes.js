@@ -14,6 +14,7 @@ console.log('✅ Admin routes loaded');
 // POST /api/admin/login
 router.post('/login', adminController.adminLogin);
 
+
 // ==================== DASHBOARD ====================
 // GET /api/admin/dashboard
 router.get('/dashboard', authenticateAdmin, adminController.getDashboardStats);
@@ -37,11 +38,10 @@ router.delete(
 );
 
 // ==================== USERS ====================
-// GET /api/admin/users
+/// 👤 Users
 router.get('/users', authenticateAdmin, adminController.getAllUsers);
-
-// GET /api/admin/users/:id
 router.get('/users/:id', authenticateAdmin, adminController.getUserById);
+router.put('/users/:id/status', authenticateAdmin, adminController.updateUserStatus);
 
 // ==================== PAYMENTS ====================
 // GET /api/admin/payments

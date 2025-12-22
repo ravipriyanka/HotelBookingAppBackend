@@ -1,12 +1,16 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/userModel');
+const { pool } = require('../config/database');
 
-// 🔐 Admin Login
+/* =========================
+    ADMIN LOGIN
+========================= */
 const adminLogin = async (req, res) => {
   const { email, password } = req.body;
 
-  // Simple static admin check (can be DB later)
-  if (email !== process.env.ADMIN_EMAIL || password !== process.env.ADMIN_PASSWORD) {
+  if (
+    email !== process.env.ADMIN_EMAIL ||
+    password !== process.env.ADMIN_PASSWORD
+  ) {
     return res.status(401).json({ message: 'Invalid admin credentials' });
   }
 
@@ -16,73 +20,201 @@ const adminLogin = async (req, res) => {
     { expiresIn: '1d' }
   );
 
-  res.json({
-    success: true,
-    token
-  });
+  res.json({ success: true, token });
 };
 
-// 📊 Dashboard Stats
+/* =========================
+    DASHBOARD
+========================= */
 const getDashboardStats = async (req, res) => {
-  // Replace with real DB logic later
-  res.json({
-    totalRevenue: 1250000,
-    activeBookings: 42,
-    avgStay: '3.2 Days',
-    chartData: []
-  });
+  try {
+    const [[revenue]] = await pool.query(
+      "SELECT IFNULL(SUM(amount),0) AS totalRevenue FROM payments WHERE payment_status='paid'"
+    );
+
+    const [[active]] = await pool.query(
+      "SELECT COUNT(*) AS activeBookings FROM bookings WHERE status='confirmed'"
+    );
+
+    res.json({
+      totalRevenue: revenue.totalRevenue,
+      activeBookings: active.activeBookings,
+      avgStay: '3.2 Days',
+      chartData: []
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Dashboard error' });
+  }
 };
 
-// 📦 Bookings
+/* =========================
+    BOOKINGS (ADMIN)
+========================= */
 const getAllBookings = async (req, res) => {
-  // Example placeholder
-  res.json([]);
+  try {
+    const [rows] = await pool.query(
+      `SELECT 
+        id,
+        booking_reference,
+        hotel_name,
+        check_in_date,
+        check_out_date,
+        status,
+        payment_status,
+        total_amount,
+        created_at
+       FROM bookings
+       ORDER BY created_at DESC`
+    );
+
+    res.json(rows);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to fetch bookings' });
+  }
 };
 
 const updateBookingStatus = async (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
 
-  res.json({
-    success: true,
-    message: `Booking ${id} updated to ${status}`
-  });
+    await pool.query(
+      'UPDATE bookings SET status = ? WHERE id = ?',
+      [status, id]
+    );
+
+    res.json({ success: true, message: 'Booking status updated' });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to update booking' });
+  }
 };
 
 const deleteBooking = async (req, res) => {
-  const { id } = req.params;
+  try {
+    const { id } = req.params;
 
-  res.json({
-    success: true,
-    message: `Booking ${id} deleted`
-  });
+    await pool.query('DELETE FROM bookings WHERE id = ?', [id]);
+
+    res.json({ success: true, message: 'Booking deleted' });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to delete booking' });
+  }
 };
 
-// 👤 Users
+/* =========================
+    CUSTOMERS (ADMIN)
+========================= */
 const getAllUsers = async (req, res) => {
-  const users = await User.find({}, '-password');
-  res.json(users);
+  try {
+    const [rows] = await pool.query(
+      `SELECT 
+        id,
+        uuid,
+        first_name,
+        last_name,
+        email,
+        phone,
+        is_active,
+        created_at
+       FROM users
+       ORDER BY created_at DESC`
+    );
+
+    res.json(rows);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to fetch users' });
+  }
 };
 
 const getUserById = async (req, res) => {
-  const user = await User.findById(req.params.id, '-password');
-  if (!user) return res.status(404).json({ message: 'User not found' });
+  try {
+    const [rows] = await pool.query(
+      `SELECT 
+        id,
+        uuid,
+        first_name,
+        last_name,
+        email,
+        phone,
+        address,
+        city,
+        country,
+        is_active,
+        created_at
+       FROM users
+       WHERE id = ?`,
+      [req.params.id]
+    );
 
-  res.json(user);
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json(rows[0]);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to fetch user' });
+  }
 };
 
-// 💳 Payments
+/* =========================
+    PAYMENTS (ADMIN)
+========================= */
 const getAllPayments = async (req, res) => {
-  res.json([]);
+  try {
+    const [rows] = await pool.query(
+      `SELECT 
+        p.id,
+        p.payment_reference,
+        p.amount,
+        p.payment_status,
+        p.payment_method,
+        p.created_at,
+        b.booking_reference,
+        b.hotel_name
+      FROM payments p
+      JOIN bookings b ON p.booking_id = b.id
+      ORDER BY p.created_at DESC`
+    );
+
+    res.json(rows);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to fetch payments' });
+  }
 };
 
+//  Enable / Disable user (ADMIN)
+const updateUserStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { is_active } = req.body;
+
+    await pool.query(
+      'UPDATE users SET is_active = ? WHERE id = ?',
+      [is_active, id]
+    );
+
+    res.json({ success: true, message: 'User status updated' });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to update user status' });
+  }
+};
+/* =========================
+   EXPORTS
+========================= */
 module.exports = {
   adminLogin,
   getDashboardStats,
+
+  // bookings
   getAllBookings,
   updateBookingStatus,
   deleteBooking,
+
+  // users
   getAllUsers,
   getUserById,
+  updateUserStatus,
+
+  // payments
   getAllPayments
 };
