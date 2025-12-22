@@ -1,20 +1,21 @@
 const axios = require("axios");
 
-// 🔍 DEBUG ENV (TEMPORARY) 
-console.log("TBO USER:", process.env.TBO_USERNAME);
-console.log("TBO PASS:", process.env.TBO_PASSWORD);
-
-
-const TBO_BASE_URL = process.env.TBO_BASE_URL;
+// Load credentials from .env
 const USERNAME = process.env.TBO_USERNAME;
 const PASSWORD = process.env.TBO_PASSWORD;
 
+// TEMP DEBUG (remove later)
+console.log("TBO USER:", USERNAME);
+console.log("TBO PASS:", PASSWORD);
 
-// 🔍 Search Hotels
+// STATIC / CERTIFICATION SEARCH ENDPOINT
+const TBO_SEARCH_URL =
+  "https://api.tbotechnology.in/TBOHolidays_HotelAPI/HotelService.svc/Search";
+
 exports.searchHotels = async (payload) => {
   try {
     const response = await axios.post(
-      `${TBO_BASE_URL}/Hotel/Search`,
+      TBO_SEARCH_URL,
       payload,
       {
         auth: {
@@ -23,14 +24,15 @@ exports.searchHotels = async (payload) => {
         },
         headers: {
           "Content-Type": "application/json"
-        }
+        },
+        timeout: 20000
       }
     );
 
     return response.data;
   } catch (error) {
     console.error(
-      "TBO Search Error FULL:",
+      "TBO Search Error:",
       error.response?.data || error.message
     );
     throw error;
