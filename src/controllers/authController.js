@@ -780,6 +780,85 @@ const authController = {
         }
     },
 
+    //======================== GOOGLE SIGN-IN ===================
+    // POST /api/auth/google-signin
+    async googleSignIn(req, res) {
+        try {
+            const { email, fullname, photo, googleId, idToken } = req.body;
+
+            if (!idToken) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Google idToken is required'
+                      
+                });
+            }
+
+            if (!email) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Email is required from Google profile'
+                    
+                    
+                });
+            }
+
+            // 1) Find user by email
+            let user = await UserModel.findByEmail(email);
+
+            // 2) If not exist -> create
+            if (!user) {
+                const firstName = fullname ? fullname.split(' ')[0] : '';
+                const lastName = fullname ? fullname.split(' ').slice(1).join(' ') : '';
+
+                const { uuid } = await UserModel.create({
+                    firebaseUid: googleId || idToken.substring(0, 128),
+                    email,
+                    firstName,
+                    lastName,
+                    phone: null,
+                    profileImage: photo || null,
+                    isEmailVerified: 1
+                });
+
+                user = await UserModel.findByUuid(uuid);
+            } else {
+                // 3) If exists -> update basic info
+                await UserModel.update(user.uuid, {
+                    profileImage: photo || user.profile_image,
+                    isEmailVerified: 1
+                });
+
+                user = await UserModel.findByUuid(user.uuid);
+            }
+
+            // 4) Issue your own JWT
+            const token = generateToken(user);
+            
+            return res.json({
+                success: true,
+                message: 'Google sign-in successful',
+                data: {
+                    uuid: user.uuid,
+                    email: user.email,
+                    firstName: user.first_name,
+                    lastName: user.last_name,
+                    profileImage: user.profile_image,
+                    isEmailVerified: true
+                },
+                token
+            });
+
+        } catch (error) {
+            console.log('Google sign-in error:', error.message);
+            return res.status(500).json({
+                success: false,
+                message: 'Failed to sign in with Google',
+                error: error.message
+            });
+        }
+    },
+
     // ==================== GET CURRENT USER ====================
     // GET /api/auth/me
     async getCurrentUser(req, res) {

@@ -135,6 +135,16 @@ Body:
     "email": "newemail@gmail.com"
 }
 
+5.UPDATE PHOTO PROFILE
+-----------------------
+PUT http://localhost:3000/api/profile
+Headers:
+Content-Type: application/json
+Authorization: Bearer <your-jwt-token>
+Body:
+{
+    "profileImage": "https://your-cdn.com/path/to/new-photo.jpg"
+}
 
 4. UPDATE PHONE
 ---------------

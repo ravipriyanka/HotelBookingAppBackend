@@ -64,4 +64,8 @@ router.post('/logout', authenticate, authController.logout);
 // GET /api/auth/me
 router.get('/me', authenticate, authController.getCurrentUser);
 
+//========================Google signin=======================
+router.post('/google-signin', authController.googleSignIn);
+
+
 module.exports = router;

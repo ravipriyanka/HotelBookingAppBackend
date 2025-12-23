@@ -21,6 +21,8 @@ const dbConfig = {
 // Create connection pool
 const pool = mysql.createPool(dbConfig);
 
+console.log("🔍 CONNECTED DB:", dbConfig.database);
+
 // Test connection
 const testConnection = async () => {
     try {
