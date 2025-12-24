@@ -1,10 +1,18 @@
 const express = require("express");
 const router = express.Router();
 const razorpay = require("../config/razorpay");
+const crypto = require("crypto");
 
 router.post("/create-order", async (req, res) => {
   try {
-    const amount = req.body.amount;
+    const { amount } = req.body;
+
+    if (!amount || amount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid amount is required"
+      });
+    }
 
     const options = {
       amount: amount * 100, // Razorpay needs paise
@@ -20,32 +28,50 @@ router.post("/create-order", async (req, res) => {
     });
   } catch (error) {
     console.error("Order Error:", error);
-    res.json({
+    res.status(500).json({
       success: false,
       message: "Order creation failed",
+      error: error.message
     });
   }
 });
 
-const crypto = require("crypto");
-
 router.post("/verify", (req, res) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-  const body = razorpay_order_id + "|" + razorpay_payment_id;
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing Razorpay payment details"
+      });
+    }
 
-  const expectedSignature = crypto
-    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-    .update(body)
-    .digest("hex");
+    const body = razorpay_order_id + "|" + razorpay_payment_id;
 
-  if (expectedSignature === razorpay_signature) {
-    res.json({ success: true, message: "Payment Verified" });
-  } else {
-    res.json({ success: false, message: "Invalid Signature" });
+    const expectedSignature = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+      .update(body)
+      .digest("hex");
+
+    if (expectedSignature === razorpay_signature) {
+      res.json({ 
+        success: true, 
+        message: "Payment Verified" 
+      });
+    } else {
+      res.status(400).json({ 
+        success: false, 
+        message: "Invalid Signature" 
+      });
+    }
+  } catch (error) {
+    console.error("Verify Error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Verification failed"
+    });
   }
 });
-
-
 
 module.exports = router;
