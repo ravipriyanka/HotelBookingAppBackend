@@ -5,3 +5,4 @@ const tboController = require("./tboController");
 router.post("/hotel/search", tboController.searchHotels);
 
 module.exports = router;
+
