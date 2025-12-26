@@ -119,23 +119,23 @@ app.use((err, req, res, next) => {
 
 // Start server
 const startServer = async () => {
-  const PORT = config.port;
-
   // Test database connection
   await testConnection();
 
   // Create tables
   await createUsersTable();
 
-  app.listen(PORT, () => {
-    console.log(`\n🚀 Server running on http://localhost:${PORT}`);
-    console.log(`📖 API Docs: http://localhost:${PORT}`);
-    console.log(`\n📊 Total Endpoints: 33`);
-    console.log(`   - Auth: 8 endpoints`);
-    console.log(`   - Profile: 7 endpoints`);
-    console.log(`   - Google: 7 endpoints`);
-    console.log(`   - TBO: 11 endpoints\n`);
-  });
+  // FOR LOCAL DEVELOPMENT ONLY
+  if (process.env.NODE_ENV !== 'production') {
+    const PORT = config.port || 3000;
+    app.listen(PORT, () => {
+      console.log(`\n🚀 Server running on http://localhost:${PORT}`);
+      console.log(`📖 API Docs: http://localhost:${PORT}\n`);
+    });
+  }
 };
 
 startServer();
+
+// Export for Vercel
+module.exports = app;
