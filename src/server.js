@@ -13,17 +13,15 @@ const authRoutes = require('./routes/authRoutes');
 const profileRoutes = require('./routes/profileRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const homeRoutes = require('./routes/homeRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
 const adminPaymentRoutes = require('./routes/adminPaymentRoutes');
 const customerRoutes = require('./routes/customerRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
-const hotelRoutes = require('./routes/hotelRoutes');
 const supportRoutes = require('./routes/supportRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
-//const tboRoutes = require("./tbo/tboRoutes");
-   // <-- fixed path
 
 const app = express();
 
@@ -31,32 +29,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Routes
-app.use('/api/google', googleRoutes);
-app.use("/api/tbo", tboRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/profile', profileRoutes);
-//app.use('/api/profile', paymentRoutes);
-app.use('/api', notificationRoutes);          // POST /api/notifications
-app.use('/api/admin', adminRoutes);
-app.use('/api/admin/dashboard', dashboardRoutes);
-app.use('/api/admin/bookings', bookingRoutes);
-app.use('/api/admin/payments', adminPaymentRoutes);
-app.use('/api/payment', paymentRoutes);
-app.use('/api/admin/customers', customerRoutes);
-app.use('/api/admin/settings', settingsRoutes);
-app.use('/api', hotelRoutes);
-app.use('/api', bookingRoutes); 
-app.use('/api/admin/settings', require('./routes/settingsRoutes'));
-app.use('/api/admin/support', supportRoutes);
-app.use('/api/admin/reviews', reviewRoutes);
-
-// Home route - API Documentation
+// Home route - API Documentation (ROOT)
 app.get('/', (req, res) => {
   res.json({
     message: '🏨 Hotel API is running!',
     version: '1.0.0',
     endpoints: {
+      home: 'GET /api/home',
       auth: {
         '1. Register (Email)': 'POST /api/auth/register/email',
         '2. Login (Email)': 'POST /api/auth/login/email',
@@ -66,6 +45,14 @@ app.get('/', (req, res) => {
         '6. Resend Verification': 'POST /api/auth/resend-verification',
         '7. Logout': 'POST /api/auth/logout',
         '8. Get Current User': 'GET /api/auth/me'
+      },
+      admin: {
+        '1. Login': 'POST /api/admin/login',
+        '2. Home': 'GET /api/admin/home',
+        '3. Dashboard': 'GET /api/admin/dashboard',
+        '4. Bookings': 'GET /api/admin/bookings',
+        '5. Users': 'GET /api/admin/users',
+        '6. Payments': 'GET /api/admin/payments'
       },
       profile: {
         '1. Get Profile': 'GET /api/profile',
@@ -97,7 +84,7 @@ app.get('/', (req, res) => {
         '9. Get Countries': 'GET /api/tbo/countries'
       }
     },
-    totalEndpoints: 31
+    totalEndpoints: 35
   });
 });
 
@@ -105,6 +92,28 @@ app.get('/', (req, res) => {
 app.get('/health', (req, res) => {
   res.json({ status: 'OK', time: new Date() });
 });
+
+// Public Routes (NO AUTH) - Register FIRST
+app.use('/api', homeRoutes);  // ✅ /api/home - No auth needed
+app.use('/api/google', googleRoutes);
+app.use("/api/tbo", tboRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api', notificationRoutes);
+app.use('/api', bookingRoutes); 
+
+// Protected Routes
+app.use('/api/profile', profileRoutes);
+app.use('/api/payment', paymentRoutes);
+
+// Admin Routes
+app.use('/api/admin', adminRoutes);
+app.use('/api/admin/dashboard', dashboardRoutes);
+app.use('/api/admin/bookings', bookingRoutes);
+app.use('/api/admin/payments', adminPaymentRoutes);
+app.use('/api/admin/customers', customerRoutes);
+app.use('/api/admin/settings', settingsRoutes);
+app.use('/api/admin/support', supportRoutes);
+app.use('/api/admin/reviews', reviewRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {
@@ -130,7 +139,8 @@ const startServer = async () => {
     const PORT = config.port || 3000;
     app.listen(PORT, () => {
       console.log(`\n🚀 Server running on http://localhost:${PORT}`);
-      console.log(`📖 API Docs: http://localhost:${PORT}\n`);
+      console.log(`📖 API Docs: http://localhost:${PORT}`);
+      console.log(`📖 Home: http://localhost:${PORT}/api/home\n`);
     });
   }
 };

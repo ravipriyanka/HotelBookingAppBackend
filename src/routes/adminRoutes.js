@@ -19,6 +19,9 @@ router.post('/login', adminController.adminLogin);
 // GET /api/admin/dashboard
 router.get('/dashboard', authenticateAdmin, adminController.getDashboardStats);
 
+// ==================== HOME (ADD THIS) ====================
+router.get('/home', adminController.getAdminHome); 
+
 // ==================== BOOKINGS ====================
 // GET /api/admin/bookings
 router.get('/bookings', authenticateAdmin, adminController.getAllBookings);
