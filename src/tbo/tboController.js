@@ -1,25 +1,200 @@
-const tboService = require("./tboService");
+const tboService = require('./tboService');
 
-// 🔍 Search Hotels (TBO)
-exports.searchHotels = async (req, res) => {
+console.log('✅ TBO Controller loaded');
+
+// TBO Authenticate
+exports.authenticateTBO = async (req, res) => {
   try {
-    const data = await tboService.searchHotels(req.body);
+    console.log('🎯 === AUTHENTICATE CONTROLLER HIT ===');
+    console.log('📥 TBO Authenticate request received');
 
-    // Success response from TBO
-    res.status(200).json(data);
+    const result = await tboService.authenticateTBO();
 
+    res.status(200).json(result);
   } catch (error) {
-    // Capture full TBO error
-    const tboError = error.response?.data || error.message;
-
-    // Log in terminal
-    console.error("❌ TBO Search Error FULL:", JSON.stringify(tboError, null, 2));
-
-    // Send exact error to Postman
+    console.error('❌ TBO Authenticate Error:', error);
     res.status(500).json({
       success: false,
-      message: "TBO search failed",
-      tboError: tboError
+      message: 'TBO authentication failed',
+      error: error.error || error.message
+    });
+  }
+};
+
+// GetAgencyBalance
+exports.getAgencyBalance = async (req, res) => {
+  try {
+    console.log('💰 === TBO GET AGENCY BALANCE CONTROLLER HIT ===');
+    console.log('📥 Get Agency Balance request received');
+    console.log('Request Body:', JSON.stringify(req.body, null, 2));
+
+    const { 
+      tokenId, 
+      tokenAgencyId, 
+      tokenMemberId,
+      clientId,
+      endUserIp 
+    } = req.body;
+
+    // Validation
+    if (!tokenId || !tokenAgencyId || !tokenMemberId) {
+      console.log('❌ Validation failed: missing required fields');
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: tokenId, tokenAgencyId, tokenMemberId'
+      });
+    }
+
+    console.log('✅ Validation passed, calling service...');
+
+    const result = await tboService.getAgencyBalance({
+      tokenId,
+      tokenAgencyId,
+      tokenMemberId,
+      clientId,
+      endUserIp
+    });
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('❌ TBO Get Agency Balance Error:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get agency balance',
+      error: error.error || error.message,
+      details: error.details
+    });
+  }
+};
+
+
+
+// SEARCH HOTELS
+exports.searchHotels = async (req, res) => {
+  try {
+    console.log('🎯 === CONTROLLER HIT ===');
+    console.log('📥 Hotel search request received');
+
+    const {
+      checkIn,
+      checkOut,
+      hotelCodes,
+      nationality,
+      rooms,
+      refundable,
+      noOfRooms,
+      mealType,
+      starRating
+    } = req.body;
+
+    if (!checkIn || !checkOut || !hotelCodes || !rooms) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: checkIn, checkOut, hotelCodes, rooms'
+      });
+    }
+
+    const result = await tboService.searchHotels({
+      checkIn,
+      checkOut,
+      hotelCodes,
+      nationality,
+      rooms,
+      refundable,
+      noOfRooms,
+      mealType,
+      starRating
+    });
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('❌ Hotel Search Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Hotel search failed',
+      error: error.error || error.message
+    });
+  }
+};
+
+// SEARCH MULTIPLE HOTELS
+exports.searchMultipleHotels = async (req, res) => {
+  try {
+    console.log('🎯 === MULTIPLE SEARCH CONTROLLER HIT ===');
+
+    const {
+      checkIn,
+      checkOut,
+      hotelCodesArray,
+      nationality,
+      rooms,
+      refundable,
+      noOfRooms,
+      mealType,
+      starRating
+    } = req.body;
+
+    if (!checkIn || !checkOut || !hotelCodesArray || !Array.isArray(hotelCodesArray) || !rooms) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: checkIn, checkOut, hotelCodesArray (array), rooms'
+      });
+    }
+
+    const result = await tboService.searchMultipleHotels(
+      hotelCodesArray,
+      {
+        checkIn,
+        checkOut,
+        nationality,
+        rooms,
+        refundable,
+        noOfRooms,
+        mealType,
+        starRating
+      }
+    );
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('❌ Multiple Hotel Search Error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Multiple hotel search failed',
+      error: error.error || error.message
+    });
+  }
+};
+
+// LOGOUT
+exports.logout = async (req, res) => {
+  try {
+    console.log('🎯 === TBO LOGOUT CONTROLLER HIT ===');
+    console.log('📥 Logout request received');
+    console.log('Request Body:', JSON.stringify(req.body, null, 2));
+
+    const { tokenId } = req.body;
+
+    if (!tokenId) {
+      console.log('❌ Validation failed: tokenId missing');
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required field: tokenId'
+      });
+    }
+
+    console.log('✅ Validation passed, calling service...');
+
+    const result = await tboService.logoutTBO(tokenId);
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('❌ TBO Logout Controller Error:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'TBO logout failed',
+      error: error.error || error.message,
+      details: error.details
     });
   }
 };
