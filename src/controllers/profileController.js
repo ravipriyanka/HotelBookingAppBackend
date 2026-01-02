@@ -40,7 +40,6 @@ const profileController = {
         }
     },
 
-
     // ==================== UPDATE PROFILE ====================
     // PUT /api/profile
     async updateProfile(req, res) {
@@ -62,7 +61,13 @@ const profileController = {
             if (firstName !== undefined) updateData.firstName = firstName;
             if (lastName !== undefined) updateData.lastName = lastName;
             if (profileImage !== undefined) updateData.profileImage = profileImage;
-            if (dateOfBirth !== undefined) updateData.dateOfBirth = dateOfBirth;
+            
+            // FIX: Handle dateOfBirth to avoid timezone issues
+            if (dateOfBirth !== undefined) {
+                // Extract only the date part (YYYY-MM-DD) to avoid timezone conversion
+                updateData.dateOfBirth = dateOfBirth.split('T')[0];
+            }
+            
             if (gender !== undefined) updateData.gender = gender;
             if (address !== undefined) updateData.address = address;
             if (city !== undefined) updateData.city = city;
@@ -110,7 +115,6 @@ const profileController = {
         }
     },
 
-
     // ==================== UPDATE EMAIL ====================
     // PUT /api/profile/email
     async updateEmail(req, res) {
@@ -155,7 +159,6 @@ const profileController = {
             });
         }
     },
-
 
     // ==================== UPDATE PHONE ====================
     // PUT /api/profile/phone
@@ -202,7 +205,6 @@ const profileController = {
         }
     },
 
-
     // ==================== DELETE ACCOUNT ====================
     // DELETE /api/profile
     async deleteAccount(req, res) {
@@ -234,7 +236,6 @@ const profileController = {
             });
         }
     },
-
 
     // ==================== GET SETTINGS ====================
     // GET /api/profile/settings
@@ -280,7 +281,6 @@ const profileController = {
         }
     },
 
-
     // ==================== UPDATE SETTINGS ====================
     // PUT /api/profile/settings
     async updateSettings(req, res) {
@@ -297,7 +297,6 @@ const profileController = {
                     notifications: notifications || {},
                     privacy: privacy || {},
                     preferences: preferences || {}
-                    
                 }
             });
 
@@ -307,20 +306,9 @@ const profileController = {
                 success: false,
                 message: 'Failed to update settings',
                 error: error.message
-
-                
             });
         }
     }
 };
 
 module.exports = profileController;
-
-
-
-
-
-
-
-
-

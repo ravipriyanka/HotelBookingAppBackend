@@ -198,3 +198,75 @@ exports.logout = async (req, res) => {
     });
   }
 };
+
+// Add Book Hotel
+exports.bookHotel = async (req, res) => {
+  try {
+    console.log('🏨 === TBO BOOK HOTEL CONTROLLER HIT ===');
+    console.log('📥 Book Hotel request received');
+    console.log('Request Body:', JSON.stringify(req.body, null, 2));
+
+    const { 
+      bookingCode,
+      isVoucherBooking,
+      guestNationality,
+      endUserIp,
+      requestedBookingMode,
+      netAmount,
+      clientReferenceId,
+      hotelRoomsDetails,
+      tokenId  // ✅ ADD THIS
+    } = req.body;
+
+    // Validation
+    if (!bookingCode) {
+      console.log('❌ Validation failed: bookingCode is required');
+      return res.status(400).json({
+        success: false,
+        message: 'bookingCode is required (from PreBook response)'
+      });
+    }
+
+    if (!tokenId) {  // ✅ ADD THIS VALIDATION
+      console.log('❌ Validation failed: tokenId is required');
+      return res.status(400).json({
+        success: false,
+        message: 'tokenId is required (from authenticate response)'
+      });
+    }
+
+    if (!hotelRoomsDetails || hotelRoomsDetails.length === 0) {
+      console.log('❌ Validation failed: hotelRoomsDetails is required');
+      return res.status(400).json({
+        success: false,
+        message: 'hotelRoomsDetails with guest information is required'
+      });
+    }
+
+    if (!netAmount) {
+      console.log('❌ Validation failed: netAmount is required');
+      return res.status(400).json({
+        success: false,
+        message: 'netAmount is required'
+      });
+    }
+
+    console.log('✅ Validation passed, calling service...');
+
+    const result = await tboService.bookHotel({
+      ...req.body,
+      tokenId  // ✅ PASS tokenId to service
+    });
+
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('❌ TBO Book Hotel Controller Error:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Hotel booking failed',
+      error: error.error || error.message,
+      details: error.details
+    });
+  }
+};
+

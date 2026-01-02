@@ -15,6 +15,7 @@ const HOTEL_SEARCH_URL = `${TBO_BASE_URL}/HotelAPI/Search`;
 const AUTHENTICATE_URL = `${SHARED_DATA_URL}/SharedData.svc/rest/Authenticate`;
 const LOGOUT_URL = `${SHARED_DATA_URL}/SharedData.svc/rest/Logout`;
 const GETAGENCYBALANCE_URL = `${SHARED_DATA_URL}/SharedData.svc/rest/GetAgencyBalance`;
+const HOTEL_BOOK_URL = 'https://HotelBE.tektravels.com/hotelservice.svc/rest/book';
 
 
 
@@ -354,9 +355,130 @@ const logoutTBO = async (tokenId) => {
       message: 'TBO logout failed',
       error: error.response?.data?.Error?.ErrorMessage || error.message,
       details: error.response?.data
+      
+
     };
   }
 };
+
+/**
+ * Book Hotel
+ * @param {Object} bookingData - Complete booking details
+ * @returns {Promise<Object>} Booking confirmation
+ */
+const bookHotel = async (bookingData) => {
+  try {
+    console.log('🏨 TBO Book Hotel Service called');
+    console.log('Booking Data:', JSON.stringify(bookingData, null, 2));
+
+    const bookPayload = {
+      TokenId: bookingData.tokenId,
+      BookingCode: bookingData.bookingCode,
+      IsVoucherBooking: bookingData.isVoucherBooking !== undefined ? bookingData.isVoucherBooking : true,
+      GuestNationality: bookingData.guestNationality || 'IN',
+      EndUserIp: bookingData.endUserIp || '192.168.11.120',
+      RequestedBookingMode: bookingData.requestedBookingMode || 5,
+      NetAmount: bookingData.netAmount,
+      ClientReferenceId: bookingData.clientReferenceId,
+      HotelRoomsDetails: bookingData.hotelRoomsDetails.map(room => ({
+        HotelPassenger: room.hotelPassenger.map(passenger => ({
+          Title: passenger.title,
+          FirstName: passenger.firstName,
+          MiddleName: passenger.middleName || '',
+          LastName: passenger.lastName,
+          Email: passenger.email || null,
+          PaxType: passenger.paxType || 1,
+          LeadPassenger: passenger.leadPassenger !== undefined ? passenger.leadPassenger : false,
+          Age: passenger.age || 0,
+          PassportNo: passenger.passportNo || null,
+          PassportIssueDate: passenger.passportIssueDate || null,
+          PassportExpDate: passenger.passportExpDate || null,
+          Phoneno: passenger.phoneno || null,
+          PaxId: passenger.paxId || 0,
+          GSTCompanyAddress: passenger.gstCompanyAddress || null,
+          GSTCompanyContactNumber: passenger.gstCompanyContactNumber || null,
+          GSTCompanyName: passenger.gstCompanyName || null,
+          GSTNumber: passenger.gstNumber || null,
+          GSTCompanyEmail: passenger.gstCompanyEmail || null,
+          PAN: passenger.pan || 'SSSSSSSSSSSSS'
+        }))
+      }))
+    };
+
+    console.log('🔍 TBO Book Hotel Request:');
+    console.log('URL:', HOTEL_BOOK_URL);
+    console.log('Body:', JSON.stringify(bookPayload, null, 2));
+
+    const response = await axios.post(HOTEL_BOOK_URL, bookPayload, {
+  headers: {
+    'Content-Type': 'application/json',
+    'UserName': TBO_USERNAME,
+    'Password': TBO_PASSWORD
+  },
+  timeout: 30000,
+  validateStatus: function (status) {
+    return true;
+  }
+});
+
+
+    console.log('📥 TBO Book Hotel Response Status:', response.status);
+    console.log('📥 TBO Book Hotel Full Response:', JSON.stringify(response.data, null, 2));
+
+    if (!response.data) {
+      throw new Error('No response data received from TBO');
+    }
+
+    if (response.data.BookResult) {
+      const bookResult = response.data.BookResult;
+      
+      console.log('BookResult Status:', bookResult.ResponseStatus);
+      console.log('BookResult Error:', bookResult.Error);
+
+      if (bookResult.ResponseStatus === 1 || bookResult.ResponseStatus === 2) {
+        console.log('✅ TBO Hotel Booking Success/Pending');
+        return {
+          success: true,
+          message: bookResult.ResponseStatus === 1 ? 'Hotel booked successfully' : 'Booking is pending confirmation',
+          data: {
+            voucherStatus: bookResult.VoucherStatus,
+            responseStatus: bookResult.ResponseStatus,
+            error: bookResult.Error,
+            traceId: bookResult.TraceId,
+            status: bookResult.Status,
+            hotelBookingStatus: bookResult.HotelBookingStatus,
+            invoiceNumber: bookResult.InvoiceNumber,
+            confirmationNo: bookResult.ConfirmationNo,
+            bookingRefNo: bookResult.BookingRefNo,
+            bookingId: bookResult.BookingId,
+            isPriceChanged: bookResult.IsPriceChanged,
+            isCancellationPolicyChanged: bookResult.IsCancellationPolicyChanged
+          }
+        };
+      } else {
+        throw new Error(bookResult.Error?.ErrorMessage || `Booking failed with status ${bookResult.ResponseStatus}`);
+      }
+    } else if (response.data.Error) {
+      throw new Error(response.data.Error.ErrorMessage || 'Booking failed');
+    } else {
+      console.error('❌ Unexpected TBO response format:', response.data);
+      throw new Error('Unexpected response format from TBO');
+    }
+
+  } catch (error) {
+    console.error('❌ TBO Book Hotel Error:', error.response?.data || error.message);
+    
+    throw {
+      success: false,
+      message: 'Hotel booking failed',
+      error: error.response?.data?.BookResult?.Error?.ErrorMessage || 
+             error.response?.data?.Error?.ErrorMessage || 
+             error.message,
+      details: error.response?.data || error.message
+    };
+  }
+};
+
 
 // Export all functions
 module.exports = {
@@ -364,5 +486,6 @@ module.exports = {
   searchHotels,
   searchMultipleHotels,
   logoutTBO,
-  getAgencyBalance
+  getAgencyBalance,
+  bookHotel
 };

@@ -3,7 +3,6 @@ require('dotenv').config();
 // Simple config file
 const config = {
     port: process.env.PORT || 3000,
-    port: process.env.PORT || 3000,
 
     // Database
     db: {
@@ -28,10 +27,10 @@ const config = {
 
     // TBO API
     tbo: {
-        apiUrl: process.env.TBO_API_URL || 'https://api.tbotechnology.in/TBOHolidays_HotelAPI',
+        apiUrl: process.env.TBO_API_URL || 'https://affiliate.tektravels.com/BookingEngineService_Hotel',
         username: process.env.TBO_USERNAME || '',
         password: process.env.TBO_PASSWORD || '',
-        clientId: process.env.TBO_CLIENT_ID || ''
+        clientId: process.env.TBO_CLIENT_ID || 'ApiIntegrationNew'
     },
 
     // Firebase
@@ -42,13 +41,28 @@ const config = {
         storageBucket: process.env.FIREBASE_STORAGE_BUCKET || 'goodweeksluxury.firebasestorage.app',
         messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '715794249710',
         appId: process.env.FIREBASE_APP_ID || '1:715794249710:web:eea2fc541d1a5c58c740ff'
+    },
+
+    // Razorpay
+    razorpay: {
+        keyId: process.env.RAZORPAY_KEY_ID || '',
+        keySecret: process.env.RAZORPAY_KEY_SECRET || ''
+    },
+
+    // Email
+    email: {
+        from: process.env.EMAIL_FROM || '',
+        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+        port: process.env.EMAIL_PORT || 587,
+        user: process.env.EMAIL_USER || '',
+        pass: process.env.EMAIL_PASS || ''
+    },
+
+    // Admin
+    admin: {
+        email: process.env.ADMIN_EMAIL || 'admin@goodweeks.com',
+        password: process.env.ADMIN_PASSWORD || 'admin123'
     }
 };
 
 module.exports = config;
-
-
-
-
-
-

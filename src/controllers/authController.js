@@ -7,10 +7,8 @@ const {
 } = require('firebase/auth');
 const { UserModel } = require('../models/userModel');
 const jwt = require('jsonwebtoken');
-const { generateOtp, getExpiryTime } = require('../utils/otp');   // OTP helper
-const { sendEmail } = require('../config/mailer');                // Nodemailer helper
-// Twilio SMS disabled for now
-// const { sendOtpSms } = require('../services/smsService');
+const { generateOtp, getExpiryTime } = require('../utils/otp');
+const { sendEmail } = require('../config/mailer');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
 const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
@@ -30,39 +28,78 @@ const authController = {
     // POST /api/auth/register/email
     async registerWithEmail(req, res) {
         try {
+            // 👇 DEBUG LOGS
+            console.log('=================================');
+            console.log('📦 Full Request Body:', req.body);
+            console.log('📦 Body Type:', typeof req.body);
+            console.log('📦 Body Keys:', Object.keys(req.body));
+            console.log('=================================');
+            
             const { email, password, firstName, lastName, phone } = req.body;
+            
+            console.log('📧 Email:', email);
+            console.log('🔐 Password:', password);
+            console.log('👤 First Name:', firstName);
+            console.log('👤 Last Name:', lastName);
+            console.log('📱 Phone:', phone);
 
+            // ✅ Validation FIRST
             if (!email || !password) {
+                console.log('❌ Validation failed: Missing email or password');
                 return res.status(400).json({
                     success: false,
                     message: 'Email and password are required'
                 });
             }
 
-            // Check if user already exists
+            if (!firstName || !lastName) {
+                console.log('❌ Validation failed: Missing name fields');
+                return res.status(400).json({
+                    success: false,
+                    message: 'First name and last name are required'
+                });
+            }
+
+            console.log('✅ Validation passed');
+
+            // Check if user already exists in YOUR database
+            console.log('🔍 Checking if user exists in database...');
             const existingUser = await UserModel.findByEmail(email);
             if (existingUser) {
+                console.log('❌ User already exists');
                 return res.status(409).json({
                     success: false,
                     message: 'User with this email already exists'
                 });
             }
 
+            console.log('✅ User does not exist, proceeding...');
+
             // Create user in Firebase
+            console.log('🔥 Creating user in Firebase...');
             const userCredential = await createUserWithEmailAndPassword(auth, email, password);
             const firebaseUser = userCredential.user;
+            console.log('✅ Firebase user created:', firebaseUser.uid);
 
-            // Send default Firebase email verification (optional)
-            await sendEmailVerification(firebaseUser);
+            // Send Firebase email verification
+            console.log('📧 Sending Firebase verification email...');
+            try {
+                await sendEmailVerification(firebaseUser);
+                console.log('✅ Firebase verification email sent');
+            } catch (emailError) {
+                console.log('⚠️ Firebase email failed:', emailError.message);
+            }
 
-            // Create user in database
+            // Create user in YOUR database
+            console.log('💾 Creating user in database...');
             const { uuid } = await UserModel.create({
                 firebaseUid: firebaseUser.uid,
                 email: email,
-                phone: phone,
+                phone: phone || null,
                 firstName: firstName,
                 lastName: lastName
             });
+            console.log('✅ User created in database with UUID:', uuid);
 
             // Get user from database
             const user = await UserModel.findByUuid(uuid);
@@ -71,21 +108,31 @@ const authController = {
             const emailOtp = generateOtp();
             const emailOtpExpiresAt = getExpiryTime();
 
+            console.log('🔑 Generated OTP:', emailOtp);
+
             // Save email OTP in DB
             await UserModel.update(user.uuid, {
                 email_otp: emailOtp,
                 email_otp_expires_at: emailOtpExpiresAt
             });
 
-            // Send email OTP
-            await sendEmail({
-                to: user.email,
-                subject: 'Your registration OTP',
-                text: `Your email OTP code is ${emailOtp}. It will expire in 10 minutes.`
-            });
+            // Send email OTP via Nodemailer
+            console.log('📧 Sending OTP email via Nodemailer...');
+            try {
+                await sendEmail({
+                    to: user.email,
+                    subject: 'Your registration OTP',
+                    text: `Your email OTP code is ${emailOtp}. It will expire in 10 minutes.`
+                });
+                console.log('✅ OTP email sent successfully');
+            } catch (emailError) {
+                console.log('⚠️ OTP email failed:', emailError.message);
+            }
 
             // Generate JWT
             const token = generateToken(user);
+
+            console.log('✅ Registration complete!');
 
             res.status(201).json({
                 success: true,
@@ -105,7 +152,9 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Register error:', error.message);
+            console.log('❌ Registration Error:', error.message);
+            console.log('❌ Error Code:', error.code);
+            console.log('❌ Full Error:', error);
             
             let message = 'Registration failed';
             if (error.code === 'auth/email-already-in-use') {
@@ -128,6 +177,8 @@ const authController = {
     // POST /api/auth/register/phone
     async registerWithPhone(req, res) {
         try {
+            console.log('📱 Phone Registration:', req.body);
+            
             const { phone, password } = req.body;
 
             if (!phone || !password) {
@@ -171,8 +222,7 @@ const authController = {
             });
 
             // Log OTP (SMS disabled for now)
-            console.log('PHONE OTP for', user.phone, 'is', phoneOtp);
-            // await sendOtpSms(user.phone, phoneOtp);
+            console.log('📱 PHONE OTP for', user.phone, 'is', phoneOtp);
 
             const token = generateToken(user);
 
@@ -190,7 +240,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Register with phone error:', error.message);
+            console.log('❌ Register with phone error:', error.message);
 
             let message = 'Registration failed';
             if (error.code === 'auth/email-already-in-use') {
@@ -211,6 +261,8 @@ const authController = {
     // POST /api/auth/login/email
     async loginWithEmail(req, res) {
         try {
+            console.log('🔐 Login attempt:', req.body.email);
+            
             const { email, password } = req.body;
 
             if (!email || !password) {
@@ -220,12 +272,15 @@ const authController = {
                 });
             }
 
+            console.log('🔥 Authenticating with Firebase...');
             const userCredential = await signInWithEmailAndPassword(auth, email, password);
             const firebaseUser = userCredential.user;
+            console.log('✅ Firebase auth successful');
 
             let user = await UserModel.findByFirebaseUid(firebaseUser.uid);
 
             if (!user) {
+                console.log('⚠️ User not in database, creating...');
                 const { uuid } = await UserModel.create({
                     firebaseUid: firebaseUser.uid,
                     email: firebaseUser.email
@@ -240,6 +295,8 @@ const authController = {
             }
 
             const token = generateToken(user);
+
+            console.log('✅ Login successful');
 
             res.json({
                 success: true,
@@ -260,7 +317,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Login error:', error.message);
+            console.log('❌ Login error:', error.message);
 
             let message = 'Login failed';
             if (error.code === 'auth/user-not-found') {
@@ -281,7 +338,7 @@ const authController = {
         }
     },
 
-    // ==================== SEND OTP TO PHONE (Firebase phone info) ====================
+    // ==================== SEND OTP TO PHONE ====================
     // POST /api/auth/send-otp
     async sendOtp(req, res) {
         try {
@@ -312,7 +369,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Send OTP error:', error.message);
+            console.log('❌ Send OTP error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to send OTP',
@@ -321,7 +378,7 @@ const authController = {
         }
     },
 
-    // ==================== VERIFY OTP / PHONE LOGIN (Firebase phone flow) ====================
+    // ==================== VERIFY OTP / PHONE LOGIN ====================
     // POST /api/auth/verify-otp
     async verifyOtp(req, res) {
         try {
@@ -367,7 +424,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Verify OTP error:', error.message);
+            console.log('❌ Verify OTP error:', error.message);
             res.status(401).json({
                 success: false,
                 message: 'OTP verification failed',
@@ -376,11 +433,12 @@ const authController = {
         }
     },
 
-    // ==================== FORGOT PASSWORD (SEND OTP VIA NODEMAILER) ====================
-    // STEP 1: send OTP
+    // ==================== FORGOT PASSWORD ====================
     // POST /api/auth/forgot-password
     async forgotPassword(req, res) {
         try {
+            console.log('🔑 Forgot password request:', req.body.email);
+            
             const { email } = req.body;
 
             if (!email) {
@@ -404,7 +462,7 @@ const authController = {
             await UserModel.update(user.uuid, {
                 password_reset_otp: otp,
                 password_reset_otp_expires_at: expiresAt,
-                can_reset_password: 0    // reset flag
+                can_reset_password: 0
             });
 
             await sendEmail({
@@ -413,13 +471,15 @@ const authController = {
                 text: `Your OTP code is ${otp}. It will expire in 10 minutes.`
             });
 
+            console.log('✅ Password reset OTP sent');
+
             res.json({
                 success: true,
                 message: 'Password reset OTP sent to your email.'
             });
 
         } catch (error) {
-            console.log('Forgot password error:', error.message);
+            console.log('❌ Forgot password error:', error.message);
 
             res.status(500).json({
                 success: false,
@@ -430,7 +490,6 @@ const authController = {
     },
 
     // ==================== VERIFY FORGOT PASSWORD OTP ====================
-    // STEP 2: verify OTP only
     // POST /api/auth/verify-forgot-otp
     async verifyForgotOtp(req, res) {
         try {
@@ -475,7 +534,6 @@ const authController = {
                 });
             }
 
-            // Mark OTP as used and allow reset
             await UserModel.update(user.uuid, {
                 password_reset_otp: null,
                 password_reset_otp_expires_at: null,
@@ -488,7 +546,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Verify forgot OTP error:', error.message);
+            console.log('❌ Verify forgot OTP error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to verify OTP',
@@ -497,8 +555,7 @@ const authController = {
         }
     },
 
-    // ==================== SET NEW PASSWORD AFTER FORGOT FLOW ====================
-    // STEP 3: only new password
+    // ==================== SET NEW PASSWORD ====================
     // POST /api/auth/set-new-password
     async setNewPassword(req, res) {
         try {
@@ -526,8 +583,6 @@ const authController = {
                 });
             }
 
-            // Here you should actually update password in Firebase from frontend
-            // Backend only clears the flag so this flow is one-time.
             await UserModel.update(user.uuid, {
                 can_reset_password: 0
             });
@@ -538,7 +593,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Set new password error:', error.message);
+            console.log('❌ Set new password error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to set new password',
@@ -547,7 +602,7 @@ const authController = {
         }
     },
 
-    // ==================== SEND EMAIL OTP (manual) ====================
+    // ==================== SEND EMAIL OTP ====================
     // POST /api/auth/send-email-otp
     async sendEmailOtp(req, res) {
         try {
@@ -588,7 +643,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Send email OTP error:', error.message);
+            console.log('❌ Send email OTP error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to send email OTP',
@@ -654,7 +709,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Verify email OTP error:', error.message);
+            console.log('❌ Verify email OTP error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to verify email OTP',
@@ -663,7 +718,7 @@ const authController = {
         }
     },
 
-    // ==================== VERIFY PHONE OTP (our own OTP) ====================
+    // ==================== VERIFY PHONE OTP ====================
     // POST /api/auth/verify-phone-otp
     async verifyPhoneOtp(req, res) {
         try {
@@ -720,7 +775,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Verify phone OTP error:', error.message);
+            console.log('❌ Verify phone OTP error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to verify phone OTP',
@@ -750,7 +805,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Resend verification error:', error.message);
+            console.log('❌ Resend verification error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to send verification email',
@@ -771,7 +826,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Logout error:', error.message);
+            console.log('❌ Logout error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Logout failed',
@@ -780,17 +835,18 @@ const authController = {
         }
     },
 
-    //======================== GOOGLE SIGN-IN ===================
+    // ==================== GOOGLE SIGN-IN ====================
     // POST /api/auth/google-signin
     async googleSignIn(req, res) {
         try {
+            console.log('🔐 Google sign-in:', req.body.email);
+            
             const { email, fullname, photo, googleId, idToken } = req.body;
 
             if (!idToken) {
                 return res.status(400).json({
                     success: false,
                     message: 'Google idToken is required'
-                      
                 });
             }
 
@@ -798,15 +854,11 @@ const authController = {
                 return res.status(400).json({
                     success: false,
                     message: 'Email is required from Google profile'
-                    
-                    
                 });
             }
 
-            // 1) Find user by email
             let user = await UserModel.findByEmail(email);
 
-            // 2) If not exist -> create
             if (!user) {
                 const firstName = fullname ? fullname.split(' ')[0] : '';
                 const lastName = fullname ? fullname.split(' ').slice(1).join(' ') : '';
@@ -823,7 +875,6 @@ const authController = {
 
                 user = await UserModel.findByUuid(uuid);
             } else {
-                // 3) If exists -> update basic info
                 await UserModel.update(user.uuid, {
                     profileImage: photo || user.profile_image,
                     isEmailVerified: 1
@@ -832,8 +883,9 @@ const authController = {
                 user = await UserModel.findByUuid(user.uuid);
             }
 
-            // 4) Issue your own JWT
             const token = generateToken(user);
+
+            console.log('✅ Google sign-in successful');
             
             return res.json({
                 success: true,
@@ -850,7 +902,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Google sign-in error:', error.message);
+            console.log('❌ Google sign-in error:', error.message);
             return res.status(500).json({
                 success: false,
                 message: 'Failed to sign in with Google',
@@ -884,7 +936,7 @@ const authController = {
             });
 
         } catch (error) {
-            console.log('Get current user error:', error.message);
+            console.log('❌ Get current user error:', error.message);
             res.status(500).json({
                 success: false,
                 message: 'Failed to get user',

@@ -1,12 +1,11 @@
 const express = require('express');
 const profileController = require('../controllers/profileController');
-const { authenticate } = require('../middleware/authMiddleware');
+const authenticate = require('../middleware/authMiddleware');  // ← No curly braces
 
 const router = express.Router();
 
 // All profile routes require authentication
 router.use(authenticate);
-
 
 // ==================== PROFILE ROUTES ====================
 
@@ -30,7 +29,6 @@ router.put('/phone', profileController.updatePhone);
 // DELETE /api/profile
 router.delete('/', profileController.deleteAccount);
 
-
 // ==================== SETTINGS ROUTES ====================
 
 // Get settings
@@ -41,6 +39,4 @@ router.get('/settings', profileController.getSettings);
 // PUT /api/profile/settings
 router.put('/settings', profileController.updateSettings);
 
-
 module.exports = router;
-

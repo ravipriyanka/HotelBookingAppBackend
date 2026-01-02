@@ -25,14 +25,41 @@ const reviewRoutes = require('./routes/reviewRoutes');
 
 const app = express();
 
-// Middleware
-app.use(cors());
-app.use(express.json());
+// ==================== MIDDLEWARE (MUST BE FIRST!) ====================
+// CORS configuration
+app.use(cors({
+  origin: '*', // Allow all origins for now
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
+// Body parser middleware - CRITICAL!
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Debug middleware - See all incoming requests
+app.use((req, res, next) => {
+  console.log('========================================');
+  console.log(' Incoming Request');
+  console.log('Time:', new Date().toISOString());
+  console.log('Method:', req.method);
+  console.log('URL:', req.url);
+  console.log('Headers:', JSON.stringify(req.headers, null, 2));
+  
+  if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
+    console.log(' Body:', JSON.stringify(req.body, null, 2));
+  }
+  
+  console.log('========================================');
+  next();
+});
+
+// ==================== ROOT ROUTES ====================
 
 // Home route - API Documentation (ROOT)
 app.get('/', (req, res) => {
   res.json({
-    message: '🏨 Hotel API is running!',
+    message: ' Hotel API is running!',
     version: '1.0.0',
     endpoints: {
       home: 'GET /api/home',
@@ -90,22 +117,27 @@ app.get('/', (req, res) => {
 
 // Health check
 app.get('/health', (req, res) => {
-  res.json({ status: 'OK', time: new Date() });
+  res.json({ 
+    status: 'OK', 
+    time: new Date(),
+    uptime: process.uptime(),
+    environment: process.env.NODE_ENV || 'development'
+  });
 });
 
-// Public Routes (NO AUTH) - Register FIRST
-app.use('/api', homeRoutes);  // ✅ /api/home - No auth needed
+// ==================== PUBLIC ROUTES (NO AUTH) ====================
+app.use('/api', homeRoutes);
 app.use('/api/google', googleRoutes);
 app.use("/api/tbo", tboRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api', notificationRoutes);
 app.use('/api', bookingRoutes); 
 
-// Protected Routes
+// ==================== PROTECTED ROUTES ====================
 app.use('/api/profile', profileRoutes);
 app.use('/api/payment', paymentRoutes);
 
-// Admin Routes
+// ==================== ADMIN ROUTES ====================
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/dashboard', dashboardRoutes);
 app.use('/api/admin/bookings', bookingRoutes);
@@ -115,37 +147,73 @@ app.use('/api/admin/settings', settingsRoutes);
 app.use('/api/admin/support', supportRoutes);
 app.use('/api/admin/reviews', reviewRoutes);
 
-// 404 handler
+// ==================== ERROR HANDLERS ====================
+
+// 404 handler - Must be after all routes
 app.use('*', (req, res) => {
-  res.status(404).json({ success: false, message: 'Route not found' });
+  console.log(' 404 - Route not found:', req.method, req.originalUrl);
+  res.status(404).json({ 
+    success: false, 
+    message: 'Route not found',
+    requestedUrl: req.originalUrl,
+    method: req.method
+  });
 });
 
-// Error handler
+// Global error handler
 app.use((err, req, res, next) => {
+  console.log(' Error Handler Triggered');
   console.log('Error:', err.message);
-  res.status(500).json({ success: false, message: 'Something went wrong', error: err.message });
+  console.log('Stack:', err.stack);
+  
+  res.status(err.status || 500).json({ 
+    success: false, 
+    message: err.message || 'Something went wrong', 
+    error: process.env.NODE_ENV === 'development' ? err.stack : undefined
+  });
 });
 
-// Start server
+// ==================== START SERVER ====================
 const startServer = async () => {
-  // Test database connection
-  await testConnection();
+  try {
+    console.log('🔄 Starting server...');
+    
+    // Test database connection
+    console.log('Testing database connection...');
+    await testConnection();
+    console.log(' Database connected');
 
-  // Create tables
-  await createUsersTable();
+    // Create tables
+    console.log(' Creating tables...');
+    await createUsersTable();
+    console.log(' Tables created');
 
-  // FOR LOCAL DEVELOPMENT ONLY
-  if (process.env.NODE_ENV !== 'production') {
-    const PORT = config.port || 3000;
-    app.listen(PORT, () => {
-      console.log(`\n🚀 Server running on http://localhost:${PORT}`);
-      console.log(`📖 API Docs: http://localhost:${PORT}`);
-      console.log(`📖 Home: http://localhost:${PORT}/api/home\n`);
-    });
+    // Start server (local development only)
+    if (process.env.NODE_ENV !== 'production') {
+      const PORT = config.port || 3000;
+      app.listen(PORT, () => {
+        console.log('\n' + '='.repeat(50));
+        console.log(` Server running on http://localhost:${PORT}`);
+        console.log(` API Docs: http://localhost:${PORT}`);
+        console.log(` Home: http://localhost:${PORT}/api/home`);
+        console.log(` Health: http://localhost:${PORT}/health`);
+        console.log(` Register: POST http://localhost:${PORT}/api/auth/register/email`);
+        console.log('='.repeat(50) + '\n');
+        console.log(' Server ready to accept requests!');
+        console.log(' Watching for incoming requests...\n');
+        console.log('Watching for incoming requests...\n')
+      });
+    }
+    
+  } catch (error) {
+    console.error(' Failed to start server:', error.message);
+    console.error('Stack:', error.stack);
+    process.exit(1);
   }
 };
 
 startServer();
+
 
 // Export for Vercel
 module.exports = app;
