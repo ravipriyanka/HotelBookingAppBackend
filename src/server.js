@@ -160,7 +160,7 @@ app.use('*', (req, res) => {
   });
 });
 
-// Global error handler
+// Global error handler 
 app.use((err, req, res, next) => {
   console.log(' Error Handler Triggered');
   console.log('Error:', err.message);
@@ -173,47 +173,18 @@ app.use((err, req, res, next) => {
   });
 });
 
-// ==================== START SERVER ====================
 const startServer = async () => {
-  try {
-    console.log('🔄 Starting server...');
-    
-    // Test database connection
-    console.log('Testing database connection...');
-    await testConnection();
-    console.log(' Database connected');
+  await testConnection();
+  await createUsersTable();
 
-    // Create tables
-    console.log(' Creating tables...');
-    await createUsersTable();
-    console.log(' Tables created');
+  const PORT = config.port || 3000;
 
-    // Start server (local development only)
-    if (process.env.NODE_ENV !== 'production') {
-      const PORT = config.port || 3000;
-      app.listen(PORT, () => {
-        console.log('\n' + '='.repeat(50));
-        console.log(` Server running on http://localhost:${PORT}`);
-        console.log(` API Docs: http://localhost:${PORT}`);
-        console.log(` Home: http://localhost:${PORT}/api/home`);
-        console.log(` Health: http://localhost:${PORT}/health`);
-        console.log(` Register: POST http://localhost:${PORT}/api/auth/register/email`);
-        console.log('='.repeat(50) + '\n');
-        console.log(' Server ready to accept requests!');
-        console.log(' Watching for incoming requests...\n');
-        console.log('Watching for incoming requests...\n')
-      });
-    }
-    
-  } catch (error) {
-    console.error(' Failed to start server:', error.message);
-    console.error('Stack:', error.stack);
-    process.exit(1);
-  }
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server running on port ${PORT}`);
+    console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+  });
 };
 
 startServer();
-
-
 // Export for Vercel
 module.exports = app;
