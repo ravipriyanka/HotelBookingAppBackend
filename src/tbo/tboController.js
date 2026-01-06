@@ -67,8 +67,6 @@ exports.getAgencyBalance = async (req, res) => {
   }
 };
 
-
-
 // SEARCH HOTELS
 exports.searchHotels = async (req, res) => {
   try {
@@ -199,6 +197,14 @@ exports.logout = async (req, res) => {
   }
 };
 
+//Hotel Details
+exports.getHotelDetails = async (req, res) => {
+  const { hotelCode, searchId } = req.body;
+  const result = await tboService.getHotelDetails(hotelCode, searchId);
+  res.json(result);
+};
+
+
 // Add Book Hotel
 exports.bookHotel = async (req, res) => {
   try {
@@ -215,7 +221,7 @@ exports.bookHotel = async (req, res) => {
       netAmount,
       clientReferenceId,
       hotelRoomsDetails,
-      tokenId  // ✅ ADD THIS
+      tokenId  
     } = req.body;
 
     // Validation
@@ -227,7 +233,7 @@ exports.bookHotel = async (req, res) => {
       });
     }
 
-    if (!tokenId) {  // ✅ ADD THIS VALIDATION
+    if (!tokenId) {  
       console.log('❌ Validation failed: tokenId is required');
       return res.status(400).json({
         success: false,

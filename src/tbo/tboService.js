@@ -137,8 +137,6 @@ const getAgencyBalance = async (tokenData) => {
   }
 };
 
-
-
 /**
  * Search Hotels
  * @param {Object} searchParams - Search parameters
@@ -233,6 +231,21 @@ const searchHotels = async (searchParams) => {
     };
   }
 };
+
+const VOUCHER_URL = 'https://hotelbe.tektravels.com/hotelservice.svc/rest/GenerateVoucher';
+
+exports.generateVoucher = async (bookingId) => {
+  const payload = { BookingId: bookingId, EndUserIp: '192.168.1.1' };
+  const res = await axios.post(VOUCHER_URL, payload, {
+    headers: {
+      'UserName': 'Goodweeks',
+      'Password': 'Goodweeks@12',
+      'Content-Type': 'application/json'
+    }
+  });
+  return res.data.GenerateVoucherResult;  // VoucherStatus: true
+};
+
 
 /**
  * Search Multiple Hotels (Parallel Processing)
@@ -360,6 +373,31 @@ const logoutTBO = async (tokenId) => {
     };
   }
 };
+const HOTEL_DETAILS_URL = 'https://hotelbe.tektravels.com/hotelservice.svc/rest/HotelDetails';
+
+exports.getHotelDetails = async (hotelCode, searchId) => {
+  const payload = {
+    HotelCode: hotelCode,
+    SearchId: searchId,
+    EndUserIp: '192.168.1.1'
+  };
+  
+  const response = await axios.post(HOTEL_DETAILS_URL, payload, {
+    headers: {
+      'UserName': 'Goodweeks',
+      'Password': 'Goodweeks@12',
+      'Content-Type': 'application/json'
+    },
+    timeout: 30000
+  });
+  
+  return {
+    success: true,
+    data: response.data.HotelDetailsResult || response.data
+  };
+};
+
+
 
 /**
  * Book Hotel

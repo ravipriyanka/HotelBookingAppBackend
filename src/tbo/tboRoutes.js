@@ -21,6 +21,7 @@ router.get('/home', async (req, res) => {
 
         // Return a beautiful home page with offers and destinations
         // We'll add real hotels when TBO credentials are fixed
+
         
         const checkIn = new Date();
         checkIn.setDate(checkIn.getDate() + 7);
@@ -102,6 +103,7 @@ router.get('/home', async (req, res) => {
                         pricePerNight: 3600,
                         currency: 'GBP',
                         starRating: 5
+                        
                     },
                     {
                         hotelCode: 'PAR001',
@@ -255,8 +257,6 @@ router.get('/home', async (req, res) => {
     }
 });
 
-
-
 // Test endpoint
 router.post('/test', (req, res) => {
   console.log('✅ Test endpoint reached!');
@@ -284,5 +284,8 @@ router.post('/get-agency-balance', tboController.getAgencyBalance);
 
 // Hotel Book
 router.post('/book', tboController.bookHotel);
+
+//HotelDetails
+router.post('/details', tboController.getHotelDetails);
 
 module.exports = router;
