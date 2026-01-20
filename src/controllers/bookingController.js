@@ -1,58 +1,207 @@
-const { pool } = require('../config/database');
+const { pool } = require("../config/database");
 
-console.log(' BookingController DB_NAME =', process.env.DB_NAME);
-
-// GET all bookings (ADMIN)
+// ================= ADMIN =================
 exports.getAllBookings = async (req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT 
+      "SELECT * FROM bookings ORDER BY created_at DESC"
+    );
+
+    res.json({
+      success: true,
+      count: rows.length,
+      data: rows
+    });
+  } catch (error) {
+    console.error("ADMIN BOOKINGS ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch bookings"
+    });
+  }
+};
+
+// ================= USER GET =================
+exports.getUserBookings = async (req, res) => {
+  try {
+    const userId = req.user.uuid;
+
+    const [rows] = await pool.query(`
+      SELECT
         id,
-        booking_reference,
         hotel_name,
+        location,
+        room_type,
+        DATEDIFF(check_out_date, check_in_date) AS nights,
+        status,
         check_in_date,
         check_out_date,
-        status,
-        payment_status,
-        total_amount,
-        created_at
-       FROM bookings
-       ORDER BY created_at DESC`
-    );
+        guests,
+        booking_reference,
+        image_url
+      FROM bookings
+      WHERE user_id = ?
+      ORDER BY check_in_date DESC
+    `, [userId]);
 
-    res.json(rows);
+    const today = new Date();
+
+    const upcoming = [];
+    const completed = [];
+
+    rows.forEach(b => {
+      const obj = {
+        id: b.id.toString(),
+        hotelName: b.hotel_name,
+        location: b.location,
+        roomType: b.room_type,
+        nights: b.nights.toString(),
+        status: b.status,
+        checkIn: new Date(b.check_in_date).toDateString(),
+        checkOut: new Date(b.check_out_date).toDateString(),
+        checkInDate: new Date(b.check_in_date),
+        checkOutDate: new Date(b.check_out_date),
+        guests: b.guests,
+        bookingId: b.booking_reference,
+        image: b.image_url
+      };
+
+      if (new Date(b.check_out_date) >= today) {
+        upcoming.push(obj);
+      } else {
+        completed.push(obj);
+      }
+    });
+
+    res.json({
+      success: true,
+      upcomingBookingsData: upcoming,
+      completedBookingsData: completed
+    });
+
   } catch (error) {
-    console.error('Get bookings error:', error);
-    res.status(500).json({ message: 'Failed to fetch bookings' });
+    console.error("USER BOOKINGS ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch user bookings"
+    });
   }
 };
 
-// GET booking by ID
-exports.getBookingById = async (req, res) => {
+// ================= USER CREATE =================
+exports.createBooking = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      'SELECT * FROM bookings WHERE id = ?',
-      [req.params.id]
-    );
+    const userId = req.user.uuid;
 
-    res.json(rows[0] || {});
+    const {
+      hotel_name,
+      location,
+      room_type,
+      check_in_date,
+      check_out_date,
+      guests,
+      booking_reference,
+      image_url,
+      status
+    } = req.body;
+
+    if (!hotel_name || !check_in_date || !check_out_date || !guests || !status) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required booking fields"
+      });
+    }
+
+    // Allow ONLY confirmed or cancelled
+    const allowedStatus = ["confirmed", "cancelled"];
+
+    if (!allowedStatus.includes(status.toLowerCase())) {
+      return res.status(400).json({
+        success: false,
+        message: "Status must be either 'confirmed' or 'cancelled'"
+      });
+    }
+
+    const bookingStatus = status.toLowerCase();
+
+    await pool.query(`
+      INSERT INTO bookings
+      (uuid, user_id, hotel_name, location, room_type, check_in_date, check_out_date, guests, booking_reference, image_url, status)
+      VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [
+      userId,
+      hotel_name,
+      location,
+      room_type,
+      check_in_date,
+      check_out_date,
+      guests,
+      booking_reference,
+      image_url,
+      bookingStatus
+    ]);
+
+    res.json({
+      success: true,
+      message: "Booking stored successfully"
+    });
+
   } catch (error) {
-    res.status(500).json({ message: 'Failed to fetch booking' });
+    console.error("CREATE BOOKING ERROR:", error);
+
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        success: false,
+        message: "Booking reference already exists"
+      });
+    }
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to store booking"
+    });
   }
 };
 
-// UPDATE booking status
-exports.updateBookingStatus = async (req, res) => {
-  try {
-    const { status } = req.body;
 
-    await pool.query(
-      'UPDATE bookings SET status = ? WHERE id = ?',
-      [status, req.params.id]
-    );
+//cancel booking
+// exports.cancelBooking = async (req, res) => {
+//   try {
+//     const userId = req.user.uuid;
+//     const { booking_reference } = req.body;
 
-    res.json({ message: 'Booking status updated' });
-  } catch (error) {
-    res.status(500).json({ message: 'Failed to update status' });
-  }
-};
+//     if (!booking_reference) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Booking reference is required"
+//       });
+//     }
+
+//     const [result] = await pool.query(`
+//       UPDATE bookings
+//       SET status = 'cancelled'
+//       WHERE booking_reference = ? AND user_id = ?
+//     `, [booking_reference, userId]);
+
+//     if (result.affectedRows === 0) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Booking not found or not authorized"
+//       });
+//     }
+
+//     res.json({
+//       success: true,
+//       message: "Booking cancelled successfully"
+//     });
+
+//   } catch (error) {
+//     console.error("CANCEL BOOKING ERROR:", error);
+//     res.status(500).json({
+//       success: false,
+//       message: "Failed to cancel booking"
+//     });
+//   }
+// };
+
+

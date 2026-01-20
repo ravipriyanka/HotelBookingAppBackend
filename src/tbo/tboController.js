@@ -27,6 +27,7 @@ exports.getAgencyBalance = async (req, res) => {
     console.log('💰 === TBO GET AGENCY BALANCE CONTROLLER HIT ===');
     console.log('📥 Get Agency Balance request received');
     console.log('Request Body:', JSON.stringify(req.body, null, 2));
+    
 
     const { 
       tokenId, 
@@ -47,7 +48,7 @@ exports.getAgencyBalance = async (req, res) => {
 
     console.log('✅ Validation passed, calling service...');
 
-    const result = await tboService.getAgencyBalance({
+    const result = await tboService.getAgencyBalance({ 
       tokenId,
       tokenAgencyId,
       tokenMemberId,
@@ -88,7 +89,7 @@ exports.searchHotels = async (req, res) => {
     if (!checkIn || !checkOut || !hotelCodes || !rooms) {
       return res.status(400).json({
         success: false,
-        message: 'Missing required fields: checkIn, checkOut, hotelCodes, rooms'
+        message: 'Missing required fields: checkIn, checkOut, hotelCodes, rooms'      
       });
     }
 
@@ -211,7 +212,8 @@ exports.bookHotel = async (req, res) => {
     console.log('🏨 === TBO BOOK HOTEL CONTROLLER HIT ===');
     console.log('📥 Book Hotel request received');
     console.log('Request Body:', JSON.stringify(req.body, null, 2));
-
+    
+    
     const { 
       bookingCode,
       isVoucherBooking,
@@ -254,6 +256,7 @@ exports.bookHotel = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'netAmount is required'
+      
       });
     }
 
@@ -272,7 +275,80 @@ exports.bookHotel = async (req, res) => {
       message: error.message || 'Hotel booking failed',
       error: error.error || error.message,
       details: error.details
+      
     });
   }
 };
 
+//NearbyHotels
+exports.getNearbyHotels = async (req, res) => {
+  try {
+    const { checkIn, checkOut, latitude, longitude, radius, rooms } = req.body;
+
+    if (!checkIn || !checkOut || !latitude || !longitude || !rooms) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required fields"
+      });
+    }
+
+    const result = await tboService.searchHotels({
+      checkIn,
+      checkOut,
+      latitude,
+      longitude,
+      radius,
+      rooms
+    });
+
+    res.json(result);
+
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: "Nearby hotel search failed",
+      error: err.error || err.message
+    });
+  }
+};
+
+
+//PopularHotels
+exports.getPopularHotels = async (req, res) => {
+  try {
+    const { checkIn, checkOut, cityCode, rooms } = req.body;
+
+    if (!checkIn || !checkOut || !cityCode || !rooms) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required fields"
+      });
+    }
+
+    const result = await tboService.searchHotels({
+      checkIn,
+      checkOut,
+      cityCode,
+      rooms
+    });
+
+    // Popular = high rating
+    
+    const popularHotels = result.data
+      .filter(h => h.HotelRating >= 4)
+      .sort((a, b) => b.HotelRating - a.HotelRating)
+      .slice(0, 10);
+
+    res.json({
+      success: true,
+      data: popularHotels
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: "Popular hotel search failed",
+      error: err.error || err.message
+    });
+  }
+};

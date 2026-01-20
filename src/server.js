@@ -6,7 +6,7 @@ const config = require('./config/config');
 const { testConnection } = require('./config/database');
 const { createUsersTable } = require('./models/userModel');
 
-// Import routes
+// ==================== IMPORT ROUTES ====================
 const googleRoutes = require('./routes/googleRoutes');
 const tboRoutes = require("./tbo/tboRoutes");
 const authRoutes = require('./routes/authRoutes');
@@ -22,22 +22,22 @@ const customerRoutes = require('./routes/customerRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const supportRoutes = require('./routes/supportRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
+const savedRoutes = require('./routes/savedRoutes');
+const guestRoutes = require('./routes/guestRoutes');
 
 const app = express();
 
-// ==================== MIDDLEWARE (MUST BE FIRST!) ====================
-// CORS configuration
+// ==================== MIDDLEWARE ====================
 app.use(cors({
-  origin: '*', // Allow all origins for now
+  origin: '*',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-// Body parser middleware - CRITICAL!
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Debug middleware - See all incoming requests
+// ==================== DEBUG LOGGER ====================
 app.use((req, res, next) => {
   console.log('========================================');
   console.log(' Incoming Request');
@@ -45,95 +45,34 @@ app.use((req, res, next) => {
   console.log('Method:', req.method);
   console.log('URL:', req.url);
   console.log('Headers:', JSON.stringify(req.headers, null, 2));
-  
-  if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
+
+  if (['POST','PUT','PATCH'].includes(req.method)) {
     console.log(' Body:', JSON.stringify(req.body, null, 2));
   }
-  
+
   console.log('========================================');
   next();
 });
 
-// ==================== ROOT ROUTES ====================
-
-// Home route - API Documentation (ROOT)
+// ==================== ROOT ====================
 app.get('/', (req, res) => {
-  res.json({
-    message: ' Hotel API is running!',
-    version: '1.0.0',
-    endpoints: {
-      home: 'GET /api/home',
-      auth: {
-        '1. Register (Email)': 'POST /api/auth/register/email',
-        '2. Login (Email)': 'POST /api/auth/login/email',
-        '3. Send OTP': 'POST /api/auth/send-otp',
-        '4. Verify OTP': 'POST /api/auth/verify-otp',
-        '5. Forgot Password': 'POST /api/auth/forgot-password',
-        '6. Resend Verification': 'POST /api/auth/resend-verification',
-        '7. Logout': 'POST /api/auth/logout',
-        '8. Get Current User': 'GET /api/auth/me'
-      },
-      admin: {
-        '1. Login': 'POST /api/admin/login',
-        '2. Home': 'GET /api/admin/home',
-        '3. Dashboard': 'GET /api/admin/dashboard',
-        '4. Bookings': 'GET /api/admin/bookings',
-        '5. Users': 'GET /api/admin/users',
-        '6. Payments': 'GET /api/admin/payments'
-      },
-      profile: {
-        '1. Get Profile': 'GET /api/profile',
-        '2. Update Profile': 'PUT /api/profile',
-        '3. Update Email': 'PUT /api/profile/email',
-        '4. Update Phone': 'PUT /api/profile/phone',
-        '5. Delete Account': 'DELETE /api/profile',
-        '6. Get Settings': 'GET /api/profile/settings',
-        '7. Update Settings': 'PUT /api/profile/settings'
-      },
-      google: {
-        '1. Home Dashboard': 'GET /api/google/home',
-        '2. Search Hotels': 'GET /api/google/search',
-        '3. Autocomplete': 'GET /api/google/autocomplete',
-        '4. Hotel Details': 'GET /api/google/details/:placeId',
-        '5. Nearby Hotels': 'GET /api/google/nearby',
-        '6. Get Photo': 'GET /api/google/photo',
-        '7. Get Offers': 'GET /api/google/offers'
-      },
-      tbo: {
-        '1. Search Hotels': 'POST /api/tbo/search',
-        '2. Hotel Details': 'POST /api/tbo/details',
-        '3. Room Selection': 'POST /api/tbo/rooms',
-        '4. Pre-Book': 'POST /api/tbo/prebook',
-        '5. Confirm Booking': 'POST /api/tbo/book',
-        '6. Cancel Booking': 'POST /api/tbo/cancel',
-        '7. Booking Details': 'GET /api/tbo/booking/:bookingId',
-        '8. Get Cities': 'GET /api/tbo/cities/:countryCode',
-        '9. Get Countries': 'GET /api/tbo/countries'
-      }
-    },
-    totalEndpoints: 35
-  });
+  res.json({ message: 'Hotel API is running!' });
 });
 
-// Health check
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    time: new Date(),
-    uptime: process.uptime(),
-    environment: process.env.NODE_ENV || 'development'
-  });
+  res.json({ status: 'OK', time: new Date() });
 });
 
-// ==================== PUBLIC ROUTES (NO AUTH) ====================
+// ==================== PUBLIC ROUTES ====================
 app.use('/api', homeRoutes);
 app.use('/api/google', googleRoutes);
-app.use("/api/tbo", tboRoutes);
+app.use('/api/tbo', tboRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api', notificationRoutes);
-app.use('/api', bookingRoutes); 
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/user/saved', savedRoutes);
 
-// ==================== PROTECTED ROUTES ====================
+// ==================== USER PROTECTED ====================
 app.use('/api/profile', profileRoutes);
 app.use('/api/payment', paymentRoutes);
 
@@ -146,33 +85,30 @@ app.use('/api/admin/customers', customerRoutes);
 app.use('/api/admin/settings', settingsRoutes);
 app.use('/api/admin/support', supportRoutes);
 app.use('/api/admin/reviews', reviewRoutes);
+app.use("/api/admin/guests", guestRoutes);
 
-// ==================== ERROR HANDLERS ====================
 
-// 404 handler - Must be after all routes
+// ==================== 404 HANDLER ====================
 app.use('*', (req, res) => {
-  console.log(' 404 - Route not found:', req.method, req.originalUrl);
-  res.status(404).json({ 
-    success: false, 
+  res.status(404).json({
+    success: false,
     message: 'Route not found',
     requestedUrl: req.originalUrl,
     method: req.method
+    
   });
 });
 
-// Global error handler 
+// ==================== GLOBAL ERROR ====================
 app.use((err, req, res, next) => {
-  console.log(' Error Handler Triggered');
-  console.log('Error:', err.message);
-  console.log('Stack:', err.stack);
-  
-  res.status(err.status || 500).json({ 
-    success: false, 
-    message: err.message || 'Something went wrong', 
-    error: process.env.NODE_ENV === 'development' ? err.stack : undefined
+  console.error("GLOBAL ERROR:", err);
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.message || 'Something went wrong'
   });
 });
 
+// ==================== START SERVER ====================
 const startServer = async () => {
   await testConnection();
   await createUsersTable();
@@ -181,10 +117,9 @@ const startServer = async () => {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on port ${PORT}`);
-    console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
   });
 };
 
 startServer();
-// Export for Vercel
+
 module.exports = app;

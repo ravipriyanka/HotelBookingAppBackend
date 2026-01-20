@@ -1,24 +1,24 @@
-const jwt = require('jsonwebtoken');
+const jwt = require("jsonwebtoken");
 
 const authenticateAdmin = (req, res, next) => {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
+    const token = req.headers.authorization?.split(" ")[1];
+
     if (!token) {
-      return res.status(401).json({ message: 'Admin token missing' });
+      return res.status(401).json({ message: "Admin token missing" });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    if (decoded.role !== 'admin') {
-      return res.status(403).json({ message: 'Access denied' });
+    if (decoded.role !== "admin") {
+      return res.status(403).json({ message: "Access denied" });
     }
 
     req.admin = decoded;
     next();
-  } catch (error) {
-    return res.status(401).json({ message: 'Invalid or expired token' });
-   
 
+  } catch (error) {
+    return res.status(401).json({ message: "Invalid or expired token" });
   }
 };
 

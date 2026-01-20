@@ -37,151 +37,86 @@ const mockData = {
 
 // ==================== HOME WITH ONLY REAL GOOGLE DATA ====================
 router.get('/home', async (req, res) => {
-    try {
-        console.log('🏠 Loading home page with ONLY real Google data...');
-        
-        const apiKey = process.env.GOOGLE_PLACES_API_KEY;
-        
-        if (!apiKey) {
-            console.log('❌ Google API key not found!');
-            return res.status(500).json({
-                success: false,
-                error: 'Google API key not configured in .env file',
-                message: 'Please add GOOGLE_PLACES_API_KEY to your .env file'
-            });
-        }
+  try {
+    const apiKey = process.env.GOOGLE_PLACES_API_KEY;
 
-        console.log('✅ API Key found! Fetching REAL hotels from Google Places API...');
-
-        // Fetch Dubai hotels
-        const dubaiResponse = await axios.get(
-            'https://maps.googleapis.com/maps/api/place/textsearch/json',
-            {
-                params: {
-                    query: 'luxury hotels in Dubai UAE',
-                    key: apiKey
-                }
-            }
-        );
-
-        console.log(`✅ Dubai hotels fetched: ${dubaiResponse.data.results.length} hotels`);
-
-        // Fetch Mumbai hotels
-        const mumbaiResponse = await axios.get(
-            'https://maps.googleapis.com/maps/api/place/textsearch/json',
-            {
-                params: {
-                    query: 'hotels in Mumbai India',
-                    key: apiKey
-                }
-            }
-        );
-
-        console.log(`✅ Mumbai hotels fetched: ${mumbaiResponse.data.results.length} hotels`);
-
-        // Fetch Bangkok hotels
-        const bangkokResponse = await axios.get(
-            'https://maps.googleapis.com/maps/api/place/textsearch/json',
-            {
-                params: {
-                    query: 'hotels in Bangkok Thailand',
-                    key: apiKey
-                }
-            }
-        );
-
-        console.log(`✅ Bangkok hotels fetched: ${bangkokResponse.data.results.length} hotels`);
-
-        // Format Dubai hotels
-        const dubaiHotels = dubaiResponse.data.results.slice(0, 10).map(hotel => ({
-            hotelCode: hotel.place_id,
-            hotelName: hotel.name,
-            location: hotel.formatted_address,
-            latitude: hotel.geometry.location.lat,
-            longitude: hotel.geometry.location.lng,
-            image: hotel.photos ? 
-                `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photoreference=${hotel.photos[0].photo_reference}&key=${apiKey}` 
-                : null,
-            starRating: Math.round(hotel.rating || 0),
-            rating: hotel.rating || 0,
-            totalReviews: hotel.user_ratings_total || 0,
-            priceLevel: hotel.price_level || 0,
-            types: hotel.types || [],
-            businessStatus: hotel.business_status,
-            openNow: hotel.opening_hours?.open_now
-        }));
-
-        // Format Mumbai hotels
-        const mumbaiHotels = mumbaiResponse.data.results.slice(0, 10).map(hotel => ({
-            hotelCode: hotel.place_id,
-            hotelName: hotel.name,
-            location: hotel.formatted_address,
-            latitude: hotel.geometry.location.lat,
-            longitude: hotel.geometry.location.lng,
-            image: hotel.photos ? 
-                `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photoreference=${hotel.photos[0].photo_reference}&key=${apiKey}` 
-                : null,
-            starRating: Math.round(hotel.rating || 0),
-            rating: hotel.rating || 0,
-            totalReviews: hotel.user_ratings_total || 0,
-            priceLevel: hotel.price_level || 0,
-            types: hotel.types || [],
-            businessStatus: hotel.business_status,
-            openNow: hotel.opening_hours?.open_now
-        }));
-
-        // Format Bangkok hotels
-        const bangkokHotels = bangkokResponse.data.results.slice(0, 10).map(hotel => ({
-            hotelCode: hotel.place_id,
-            hotelName: hotel.name,
-            location: hotel.formatted_address,
-            latitude: hotel.geometry.location.lat,
-            longitude: hotel.geometry.location.lng,
-            image: hotel.photos ? 
-                `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photoreference=${hotel.photos[0].photo_reference}&key=${apiKey}` 
-                : null,
-            starRating: Math.round(hotel.rating || 0),
-            rating: hotel.rating || 0,
-            totalReviews: hotel.user_ratings_total || 0,
-            priceLevel: hotel.price_level || 0,
-            types: hotel.types || [],
-            businessStatus: hotel.business_status,
-            openNow: hotel.opening_hours?.open_now
-        }));
-
-        console.log('✅ All hotels formatted successfully!');
-
-        res.json({
-            success: true,
-            message: '✅ 100% Real data from Google Places API - No hardcoded data!',
-            source: 'Google Places API',
-            timestamp: new Date().toISOString(),
-            totalResults: {
-                dubai: dubaiHotels.length,
-                mumbai: mumbaiHotels.length,
-                bangkok: bangkokHotels.length,
-                total: dubaiHotels.length + mumbaiHotels.length + bangkokHotels.length
-            },
-            data: {
-                dubaiHotels,
-                mumbaiHotels,
-                bangkokHotels,
-                allHotels: [...dubaiHotels, ...mumbaiHotels, ...bangkokHotels]
-            }
-        });
-
-    } catch (error) {
-        console.log('❌ Error fetching hotels:', error.message);
-        console.log('Error details:', error.response?.data || error);
-        
-        res.status(500).json({
-            success: false,
-            error: error.message,
-            details: error.response?.data || 'Failed to fetch hotels from Google',
-            timestamp: new Date().toISOString()
-        });
+    if (!apiKey) {
+      return res.status(500).json({
+        success: false,
+        message: "Google API key not configured"
+      });
     }
+
+    // existing cities
+    const baseCities = [
+      "Dubai UAE",
+      "Mumbai India",
+      "Bangkok Thailand"
+    ];
+
+    // ⭐ Famous cities in India
+    const indianCities = [
+      "Delhi India",
+      "Bengaluru India",
+      "Hyderabad India",
+      "Chennai India",
+      "Kolkata India",
+      "Goa India",
+      "Jaipur India",
+      "Pune India",
+      "Kochi India"
+    ];
+
+    const allCities = [...baseCities, ...indianCities];
+
+    const results = [];
+
+    for (const city of allCities) {
+      console.log(`Fetching hotels for ${city}`);
+
+      const response = await axios.get(
+        "https://maps.googleapis.com/maps/api/place/textsearch/json",
+        {
+          params: {
+            query: `hotels in ${city}`,
+            key: apiKey
+          }
+        }
+      );
+
+      const hotels = response.data.results.slice(0, 10).map(hotel => ({
+        city,
+        hotelCode: hotel.place_id,
+        hotelName: hotel.name,
+        location: hotel.formatted_address,
+        latitude: hotel.geometry.location.lat,
+        longitude: hotel.geometry.location.lng,
+        image: hotel.photos
+          ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photoreference=${hotel.photos[0].photo_reference}&key=${apiKey}`
+          : null,
+        rating: hotel.rating || 0,
+        totalReviews: hotel.user_ratings_total || 0
+      }));
+
+      results.push(...hotels);
+    }
+
+    res.json({
+      success: true,
+      totalHotels: results.length,
+      citiesCovered: allCities.length,
+      data: results
+    });
+
+  } catch (error) {
+    console.log("Error:", error.message);
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
 });
+
 
 
 // ==================== SEARCH WITH FILTERS ====================

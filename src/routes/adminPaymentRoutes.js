@@ -2,7 +2,10 @@ const express = require('express');
 const router = express.Router();
 
 router.get('/', (req, res) => {
-  res.json({ message: 'Admin payment routes working' });
+  res.json({
+    success: true,
+    message: 'Admin payments route working'
+  });
 });
 
 module.exports = router;

@@ -9,4 +9,7 @@ router.get("/:id", authenticateAdmin, customerController.getCustomerById);
 router.get("/:id/bookings", authenticateAdmin, customerController.getCustomerBookings);
 router.put("/:id/status", authenticateAdmin, customerController.updateCustomerStatus);
 
+
+
+
 module.exports = router;

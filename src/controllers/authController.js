@@ -1,9 +1,10 @@
 const { auth } = require('../config/firebase');
 const { 
-    signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    sendEmailVerification,
-    signOut
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut,
+  updatePassword
 } = require('firebase/auth');
 const { UserModel } = require('../models/userModel');
 const jwt = require('jsonwebtoken');
@@ -172,6 +173,51 @@ const authController = {
             });
         }
     },
+
+    //====================Change password====================
+    //POST/api/auth/change-password
+    async changePassword(req, res) {
+  try {
+    const { currentPassword, newPassword, confirmNewPassword } = req.body;
+    const { email } = req.user; // from JWT
+
+    // 🔎 Validation
+    if (!currentPassword || !newPassword || !confirmNewPassword) {
+      return res.status(400).json({ message: 'All fields are required' });
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      return res.status(400).json({ message: 'New passwords do not match' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    // 🔐 Re-authenticate with Firebase using the current password
+    const userCredential = await signInWithEmailAndPassword(
+      auth,
+      email,
+      currentPassword
+    );
+
+    const firebaseUser = userCredential.user;
+
+    // 🔁 Update password
+    await updatePassword(firebaseUser, newPassword);
+
+    return res.json({ message: 'Password changed successfully' });
+
+  } catch (error) {
+    console.error('CHANGE PASSWORD ERROR:', error.message);
+
+    if (error.code === 'auth/wrong-password') {
+      return res.status(401).json({ message: 'Current password is incorrect' });
+    }
+
+    return res.status(500).json({ message: 'Unable to change password' });
+  }
+},
 
     // ==================== REGISTER WITH PHONE ====================
     // POST /api/auth/register/phone

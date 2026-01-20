@@ -13,6 +13,8 @@ console.log('✅ Admin routes loaded');
 // ==================== AUTH ====================
 // POST /api/admin/login
 router.post('/login', adminController.adminLogin);
+//booking route
+const bookingRoutes = require('./bookingRoutes');
 
 
 // ==================== DASHBOARD ====================
@@ -46,9 +48,15 @@ router.get('/users', authenticateAdmin, adminController.getAllUsers);
 router.get('/users/:id', authenticateAdmin, adminController.getUserById);
 router.put('/users/:id/status', authenticateAdmin, adminController.updateUserStatus);
 
+
+
 // ==================== PAYMENTS ====================
 // GET /api/admin/payments
 router.get('/payments', authenticateAdmin, adminController.getAllPayments);
+
+//booking routes
+router.use('/bookings', bookingRoutes);
+
 
 // ==================== EXPORT ====================
 module.exports = router;
