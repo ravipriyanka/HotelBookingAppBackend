@@ -5,6 +5,7 @@ const bookingController = require("../controllers/bookingController");
 const authenticate = require("../middleware/authMiddleware");
 const adminAuth = require("../middleware/adminAuth");
 
+
 // USER
 router.get("/my", authenticate, bookingController.getUserBookings);
 router.post("/create", authenticate, bookingController.createBooking);

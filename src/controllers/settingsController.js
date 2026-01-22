@@ -59,12 +59,15 @@ exports.updateSettings = async (req, res) => {
         data.terms_conditions,
         data.privacy_policy,
         data.refund_policy
+        
       ]
     );
 
     res.json({ success: true, message: 'Settings updated successfully' });
   } catch (err) {
     console.error(err);
+
     res.status(500).json({ message: 'Failed to update settings' });
+    
   }
 };

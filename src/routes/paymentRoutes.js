@@ -6,4 +6,5 @@ router.post("/create-order", paymentController.createOrder);
 router.post("/verify", paymentController.verifyPayment);
 router.get("/history/:bookingId", paymentController.getPaymentHistory);
 
+
 module.exports = router;

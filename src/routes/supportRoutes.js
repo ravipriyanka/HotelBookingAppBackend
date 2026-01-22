@@ -10,7 +10,6 @@ router.put('/tickets/:id/status', authenticateAdmin, supportController.updateTic
 router.post('/tickets/:id/message', authenticateAdmin, supportController.addMessage);
 router.post('/tickets/:id/note', authenticateAdmin, supportController.addNote);
 
-
 // ⚙️ Categories
 router.get('/categories', authenticateAdmin, supportController.getCategories);
 router.post('/categories', authenticateAdmin, supportController.createCategory);

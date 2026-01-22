@@ -8,6 +8,7 @@ const profileController = {
         try {
             const user = req.user;
             
+        
             res.json({
                 success: true,
                 message: 'Profile retrieved',
@@ -102,6 +103,8 @@ const profileController = {
                     city: updatedUser.city,
                     country: updatedUser.country,
                     updatedAt: updatedUser.updated_at
+                
+                    
                 }
             });
 
@@ -135,6 +138,7 @@ const profileController = {
                 return res.status(409).json({
                     success: false,
                     message: 'Email is already in use'
+                
                 });
             }
 
@@ -142,6 +146,7 @@ const profileController = {
             await UserModel.update(user.uuid, { 
                 email: email, 
                 isEmailVerified: false 
+                
             });
 
             res.json({
@@ -156,6 +161,7 @@ const profileController = {
                 success: false,
                 message: 'Failed to update email',
                 error: error.message
+
             });
         }
     },
@@ -219,7 +225,7 @@ const profileController = {
                 });
             }
 
-            // Soft delete user
+            // Soft delete user 
             await UserModel.delete(user.uuid);
 
             res.json({
@@ -232,7 +238,7 @@ const profileController = {
             res.status(500).json({
                 success: false,
                 message: 'Failed to delete account',
-                error: error.message
+                error: error.message 
             });
         }
     },
@@ -267,12 +273,14 @@ const profileController = {
                         phone: user.phone,
                         isEmailVerified: user.is_email_verified,
                         isPhoneVerified: user.is_phone_verified
+                        
                     }
                 }
             });
 
         } catch (error) {
             console.log('Get settings error:', error.message);
+
             res.status(500).json({
                 success: false,
                 message: 'Failed to get settings',
@@ -288,8 +296,8 @@ const profileController = {
             const { notifications, privacy, preferences } = req.body;
 
             // In a real app, save these to a user_settings table
-            // For now, just return success
-
+            // For now, just return success 
+            
             res.json({
                 success: true,
                 message: 'Settings updated successfully',
@@ -306,6 +314,7 @@ const profileController = {
                 success: false,
                 message: 'Failed to update settings',
                 error: error.message
+                
             });
         }
     }
