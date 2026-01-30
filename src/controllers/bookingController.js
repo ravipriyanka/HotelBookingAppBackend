@@ -1,3 +1,4 @@
+//bookingController
 const { pool } = require("../config/database");
 
 // ================= ADMIN =================
@@ -102,32 +103,42 @@ exports.createBooking = async (req, res) => {
       guests,
       booking_reference,
       image_url,
-      status
+      status,
+      amount,              // 🔥 NEW
+      transaction_id       // 🔥 NEW
     } = req.body;
 
-    if (!hotel_name || !check_in_date || !check_out_date || !guests || !status) {
+    if (
+      !hotel_name ||
+      !check_in_date ||
+      !check_out_date ||
+      !guests ||
+      !status ||
+      !booking_reference
+    ) {
       return res.status(400).json({
         success: false,
         message: "Missing required booking fields"
       });
     }
 
-    // Allow ONLY confirmed or cancelled
-    const allowedStatus = ["confirmed", "cancelled"];
-
+    const allowedStatus = ["pending", "confirmed", "cancelled", "failed"];
     if (!allowedStatus.includes(status.toLowerCase())) {
       return res.status(400).json({
         success: false,
-        message: "Status must be either 'confirmed' or 'cancelled'"
+        message: "Invalid booking status"
       });
     }
 
-    const bookingStatus = status.toLowerCase();
-
     await pool.query(`
       INSERT INTO bookings
-      (uuid, user_id, hotel_name, location, room_type, check_in_date, check_out_date, guests, booking_reference, image_url, status)
-      VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (
+        uuid, user_id, hotel_name, location, room_type,
+        check_in_date, check_out_date, guests,
+        booking_reference, image_url, status,
+        amount, transaction_id
+      )
+      VALUES (UUID(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       userId,
       hotel_name,
@@ -138,7 +149,9 @@ exports.createBooking = async (req, res) => {
       guests,
       booking_reference,
       image_url,
-      bookingStatus
+      status.toLowerCase(),
+      amount || null,
+      transaction_id || null
     ]);
 
     res.json({
@@ -164,44 +177,75 @@ exports.createBooking = async (req, res) => {
 };
 
 
-//cancel booking
-// exports.cancelBooking = async (req, res) => {
-//   try {
-//     const userId = req.user.uuid;
-//     const { booking_reference } = req.body;
+// ================= UPDATE STATUS =================
+exports.updateBookingAfterTBO = async (req, res) => {
+  try {
+    const userId = req.user.uuid;
 
-//     if (!booking_reference) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Booking reference is required"
-//       });
-//     }
+    const {
+      booking_reference,
+      status,
+      tbo_booking_id,
+      tbo_confirmation_no,
+      tbo_invoice_number,
+      tbo_booking_ref_no
+    } = req.body;
 
-//     const [result] = await pool.query(`
-//       UPDATE bookings
-//       SET status = 'cancelled'
-//       WHERE booking_reference = ? AND user_id = ?
-//     `, [booking_reference, userId]);
+    if (!booking_reference || !status) {
+      return res.status(400).json({
+        success: false,
+        message: "booking_reference and status are required"
+      });
+    }
 
-//     if (result.affectedRows === 0) {
-//       return res.status(404).json({
-//         success: false,
-//         message: "Booking not found or not authorized"
-//       });
-//     }
+    const allowedStatus = ["confirmed", "cancelled", "failed"];
+    if (!allowedStatus.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking status"
+      });
+    }
 
-//     res.json({
-//       success: true,
-//       message: "Booking cancelled successfully"
-//     });
+    const [result] = await pool.query(
+      `
+      UPDATE bookings
+      SET
+        status = ?,
+        payment_status = 'paid',
+        tbo_booking_id = ?,
+        tbo_confirmation_no = ?,
+        tbo_invoice_number = ?,
+        tbo_booking_ref_no = ?
+      WHERE booking_reference = ? AND user_id = ?
+      `,
+      [
+        status,
+        tbo_booking_id || null,
+        tbo_confirmation_no || null,
+        tbo_invoice_number || null,
+        tbo_booking_ref_no || null,
+        booking_reference,
+        userId
+      ]
+    );
 
-//   } catch (error) {
-//     console.error("CANCEL BOOKING ERROR:", error);
-//     res.status(500).json({
-//       success: false,
-//       message: "Failed to cancel booking"
-//     });
-//   }
-// };
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found"
+      });
+    }
 
+    res.json({
+      success: true,
+      message: "Booking updated after TBO confirmation"
+    });
 
+  } catch (error) {
+    console.error("UPDATE AFTER TBO ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update booking"
+    });
+  }
+};

@@ -67,7 +67,7 @@ exports.updateGuest = async (req, res) => {
     const { full_name, email, phone, pan_number } = req.body;
 
     await pool.query(
-      `UPDATE guests 
+      `UPDATE guest_details 
        SET full_name=?, email=?, phone=?, pan_number=?
        WHERE id=?`,
       [full_name, email, phone, pan_number, id]

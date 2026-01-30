@@ -17,30 +17,23 @@ const authenticate = async (req, res, next) => {
     const token = authHeader.split(" ")[1];
 
     const decoded = jwt.verify(token, JWT_SECRET);
-    //console.log("DECODED TOKEN:", decoded);
+    console.log("DECODED TOKEN:", decoded);
+    console.log("REQ.USER BEFORE DB:", decoded);
 
-    const user = await UserModel.findByUuid(decoded.uuid);
+    const user = await UserModel.findById(decoded.id);
     //console.log("USER FROM DB:", user);
 
 
     if (!user) {
-      return res.status(401).json({
+      return res.status(404).json({
         success: false,
         message: "User not found"
       });
     }
-
-    if (!user.is_active) {
-      return res.status(403).json({
-        success: false,
-        message: "Account is deactivated"
-      });
-    }
-
-    req.user = user;
-    next();
-
+     req.user=user;
+     next();
   } catch (error) {
+   // console.error("AUTH ERROR:", error);
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token"

@@ -53,7 +53,7 @@ const getAdminHome = async (req, res) => {
   try {
     // Get total revenue
     const [[revenue]] = await pool.query(
-      "SELECT IFNULL(SUM(amount),0) AS totalRevenue FROM payments WHERE payment_status='paid'"
+      "SELECT IFNULL(SUM(amount),0) AS totalRevenue FROM payments"
     );
 
     // Get total bookings
@@ -68,7 +68,7 @@ const getAdminHome = async (req, res) => {
 
     // Get today's revenue
     const [[todayRevenue]] = await pool.query(
-      "SELECT IFNULL(SUM(amount),0) AS todayRevenue FROM payments WHERE payment_status='paid' AND DATE(created_at) = CURDATE()"
+      "SELECT IFNULL(SUM(amount),0) AS todayRevenue FROM payments WHERE DATE(created_at) = CURDATE()"
     );
 
     // Get active users
@@ -166,7 +166,7 @@ const getAdminHome = async (req, res) => {
 const getDashboardStats = async (req, res) => {
   try {
     const [[revenue]] = await pool.query(
-      "SELECT IFNULL(SUM(amount),0) AS totalRevenue FROM payments WHERE payment_status='paid'"
+      "SELECT IFNULL(SUM(amount),0) AS totalRevenue FROM payments"
     );
 
     const [[active]] = await pool.query(
@@ -198,17 +198,17 @@ const getAllBookings = async (req, res) => {
   try {
     const [rows] = await pool.query(
       `SELECT 
-        id,
-        booking_reference,
-        hotel_name,
-        guest_name,
-        check_in_date,
-        check_out_date,
-        status,
-        payment_status,
-        total_amount,
-        created_at
-       FROM bookings
+       b.id,
+       b.booking_reference,
+       b.hotel_name,
+       gd.full_name AS guest_name,
+       b.check_in_date,
+       b.check_out_date,
+       b.status,
+       b.total_amount,
+       b.created_at
+       FROM bookings b
+       LEFT JOIN guest_details gd ON gd.booking_id=b.id
        ORDER BY created_at DESC`
     );
 
@@ -386,10 +386,7 @@ const getAllPayments = async (req, res) => {
     const [rows] = await pool.query(
       `SELECT 
         p.id,
-        p.payment_reference,
         p.amount,
-        p.payment_status,
-        p.payment_method,
         p.created_at,
         b.booking_reference,
         b.hotel_name

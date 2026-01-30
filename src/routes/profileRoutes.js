@@ -1,8 +1,10 @@
-const express = require('express');
-const profileController = require('../controllers/profileController');
-const authenticate = require('../middleware/authMiddleware');  // ← No curly braces
-
+const express = require("express");
 const router = express.Router();
+
+const authenticate = require("../middleware/authMiddleware");
+const profileController = require("../controllers/profileController");
+  
+
 
 // All profile routes require authentication
 router.use(authenticate);
@@ -11,32 +13,32 @@ router.use(authenticate);
 
 // Get profile
 // GET /api/profile
-router.get('/', profileController.getProfile);
+router.get("/", profileController.getProfile);
 
 // Update profile
 // PUT /api/profile
-router.put('/', profileController.updateProfile);
+router.put("/", profileController.updateProfile);
 
 // Update email
 // PUT /api/profile/email
-router.put('/email', profileController.updateEmail);
+router.put("/email", profileController.updateEmail);
 
 // Update phone
 // PUT /api/profile/phone
-router.put('/phone', profileController.updatePhone);
+router.put("/phone", profileController.updatePhone);
 
 // Delete account
 // DELETE /api/profile
-router.delete('/', profileController.deleteAccount);
+router.delete("/", profileController.deleteAccount);
 
 // ==================== SETTINGS ROUTES ====================
 
 // Get settings
 // GET /api/profile/settings
-router.get('/settings', profileController.getSettings);
+router.get("/settings", profileController.getSettings);
 
 // Update settings
 // PUT /api/profile/settings
-router.put('/settings', profileController.updateSettings);
+router.put("/settings", profileController.updateSettings);
 
 module.exports = router;

@@ -1,4 +1,8 @@
+const axios = require('axios');
 const { auth } = require('../config/firebase');
+// const admin = require("firebase-admin");
+const admin = require('../config/firebase');
+
 const { 
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -17,11 +21,40 @@ const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
 // Generate JWT token
 const generateToken = (user) => {
     return jwt.sign(
-        { uuid: user.uuid, email: user.email, phone: user.phone },
+        { id: user.id,
+          email: user.email},
         JWT_SECRET,
         { expiresIn: JWT_EXPIRES }
     );
 };
+
+
+
+const sendMsg91Otp = async (phone, otp) => {
+  const payload = {
+    template_id: process.env.MSG91_FLOW_TEMPLATE_ID,
+    short_url: "0",
+    recipients: [
+      {
+        mobiles: phone.replace("+", ""),
+        var1: otp   // 🔴 MUST MATCH ##var1## IN TEMPLATE
+      }
+    ]
+  };
+
+  await axios.post(
+    "https://control.msg91.com/api/v5/flow/",
+    payload,
+    {
+      headers: {
+        authkey: process.env.MSG91_AUTH_KEY,
+        "Content-Type": "application/json"
+      }
+    }
+  );
+};
+
+
 
 const authController = {
 
@@ -225,12 +258,14 @@ const authController = {
         try {
             console.log('📱 Phone Registration:', req.body);
             
-            const { phone, password } = req.body;
+            const { fullName, phone, password } = req.body;
+            
 
-            if (!phone || !password) {
+
+            if ( !fullName || !phone || !password) {
                 return res.status(400).json({
                     success: false,
-                    message: 'Phone and password are required'
+                    message: 'Full name,Phone and password are required'
                 });
             }
 
@@ -267,8 +302,7 @@ const authController = {
                 phone_otp_expires_at: phoneOtpExpiresAt
             });
 
-            // Log OTP (SMS disabled for now)
-            console.log('📱 PHONE OTP for', user.phone, 'is', phoneOtp);
+		await sendMsg91Otp(user.phone, phoneOtp);
 
             const token = generateToken(user);
 
@@ -384,100 +418,212 @@ const authController = {
         }
     },
 
-    // ==================== SEND OTP TO PHONE ====================
-    // POST /api/auth/send-otp
-    async sendOtp(req, res) {
-        try {
-            const { phone } = req.body;
+// ==================== LOGIN WITH PHONE ====================
+// POST /api/auth/login/phone
+async loginWithPhone(req, res) {
+  try {
+    console.log('📱 Phone login attempt:', req.body.phone);
 
-            if (!phone) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Phone number is required'
-                });
-            }
+    const { phone, password } = req.body;
 
-            res.json({
-                success: true,
-                message: 'OTP should be sent from frontend using Firebase SDK',
-                data: {
-                    phone: phone,
-                    note: 'Use Firebase signInWithPhoneNumber on frontend',
-                    steps: [
-                        '1. Initialize Firebase on frontend',
-                        '2. Set up reCAPTCHA verifier',
-                        '3. Call signInWithPhoneNumber(auth, phoneNumber, appVerifier)',
-                        '4. User receives OTP via SMS',
-                        '5. Verify OTP using confirmationResult.confirm(code)',
-                        '6. Send Firebase ID token to /api/auth/verify-otp'
-                    ]
-                }
-            });
+    if (!phone || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone and password are required'
+      });
+    }
 
-        } catch (error) {
-            console.log('❌ Send OTP error:', error.message);
-            res.status(500).json({
-                success: false,
-                message: 'Failed to send OTP',
-                error: error.message
-            });
-        }
-    },
+    // 1️⃣ Find user in DB
+    const user = await UserModel.findByPhone(phone);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
 
-    // ==================== VERIFY OTP / PHONE LOGIN ====================
-    // POST /api/auth/verify-otp
-    async verifyOtp(req, res) {
-        try {
-            const { firebaseIdToken, phone } = req.body;
+    // 2️⃣ Use SAME fake email stored in DB
+    const fakeEmail = user.email;
 
-            if (!firebaseIdToken) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Firebase ID token is required'
-                });
-            }
+    console.log('🔥 Firebase login using:', fakeEmail);
 
-            let user = await UserModel.findByPhone(phone);
+    // 3️⃣ Firebase authentication
+    const userCredential = await signInWithEmailAndPassword(
+      auth,
+      fakeEmail,
+      password
+    );
 
-            if (!user) {
-                const { uuid } = await UserModel.create({
-                    firebaseUid: firebaseIdToken.substring(0, 128),
-                    phone: phone
-                });
-                user = await UserModel.findByUuid(uuid);
-            }
+    const firebaseUser = userCredential.user;
+    console.log('✅ Firebase auth successful');
 
-            await UserModel.update(user.uuid, { isPhoneVerified: true });
-            await UserModel.updateLastLogin(user.uuid);
+    // 4️⃣ Update last login
+    await UserModel.updateLastLogin(user.uuid);
 
-            const token = generateToken(user);
+    // 5️⃣ Generate JWT
+    const token = generateToken(user);
 
-            res.json({
-                success: true,
-                message: 'Phone verification successful',
-                data: {
-                    user: {
-                        uuid: user.uuid,
-                        email: user.email,
-                        phone: user.phone,
-                        firstName: user.first_name,
-                        lastName: user.last_name,
-                        isPhoneVerified: true,
-                        isNewUser: !user.first_name
-                    },
-                    token: token
-                }
-            });
+    return res.json({
+      success: true,
+      message: 'Login successful',
+      data: {
+        user: {
+          uuid: user.uuid,
+          phone: user.phone,
+          email: user.email, // fake email
+          firstName: user.first_name,
+          lastName: user.last_name,
+          profileImage: user.profile_image,
+          isEmailVerified: user.is_email_verified,
+          isPhoneVerified: user.is_phone_verified
+        },
+        token
+      }
+    });
 
-        } catch (error) {
-            console.log('❌ Verify OTP error:', error.message);
-            res.status(401).json({
-                success: false,
-                message: 'OTP verification failed',
-                error: error.message
-            });
-        }
-    },
+  } catch (error) {
+    console.log('❌ Phone login error:', error.code, error.message);
+
+    let message = 'Login failed';
+
+    if (error.code === 'auth/user-not-found') {
+      message = 'User not found';
+    } else if (error.code === 'auth/wrong-password') {
+      message = 'Invalid password';
+    } else if (error.code === 'auth/too-many-requests') {
+      message = 'Too many failed attempts. Try again later';
+    }
+
+    return res.status(401).json({
+      success: false,
+      message,
+      error: error.message
+    });
+  }
+},
+
+
+
+
+
+
+// ==================== SEND OTP TO PHONE ====================
+async sendOtp(req, res) {
+  try {
+    const { phone } = req.body;
+
+    if (!phone) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone number is required'
+      });
+    }
+
+    const user = await UserModel.findByPhone(phone);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    const otp = generateOtp();
+    const expiresAt = getExpiryTime();
+
+    await UserModel.update(user.uuid, {
+      phone_otp: otp,
+      phone_otp_expires_at: expiresAt
+    });
+
+    await sendMsg91Otp(phone, otp);
+
+    res.json({
+      success: true,
+      message: 'OTP sent to phone successfully'
+    });
+
+  } catch (error) {
+    console.log('❌ Send OTP error:', error.response?.data || error.message);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to send OTP'
+    });
+  }
+},
+
+
+
+
+
+
+
+// ==================== VERIFY OTP ====================
+async verifyOtp(req, res) {
+  try {
+    const { phone, otp } = req.body;
+
+    if (!phone || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone and OTP are required'
+      });
+    }
+
+    const user = await UserModel.findByPhone(phone);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    if (!user.phone_otp || !user.phone_otp_expires_at) {
+      return res.status(400).json({
+        success: false,
+        message: 'No OTP requested or OTP expired'
+      });
+    }
+
+    if (new Date() > new Date(user.phone_otp_expires_at)) {
+      return res.status(400).json({
+        success: false,
+        message: 'OTP expired'
+      });
+    }
+
+    if (user.phone_otp !== otp) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid OTP'
+      });
+    }
+
+    await UserModel.update(user.uuid, {
+      is_phone_verified: 1,
+      phone_otp: null,
+      phone_otp_expires_at: null
+    });
+
+    const token = generateToken(user);
+
+    res.json({
+      success: true,
+      message: 'Phone verified successfully',
+      data: { token }
+    });
+
+  } catch (error) {
+    console.log('❌ Verify OTP error:', error.message);
+    res.status(500).json({
+      success: false,
+      message: 'OTP verification failed'
+    });
+  }
+},
+
+
+
+
 
     // ==================== FORGOT PASSWORD ====================
     // POST /api/auth/forgot-password
@@ -601,52 +747,83 @@ const authController = {
         }
     },
 
-    // ==================== SET NEW PASSWORD ====================
-    // POST /api/auth/set-new-password
-    async setNewPassword(req, res) {
-        try {
-            const { email, newPassword } = req.body;
 
-            if (!email || !newPassword) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Email and newPassword are required'
-                });
-            }
 
-            const user = await UserModel.findByEmail(email);
-            if (!user) {
-                return res.status(404).json({
-                    success: false,
-                    message: 'User not found'
-                });
-            }
 
-            if (!user.can_reset_password) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'OTP not verified or reset not allowed'
-                });
-            }
+// ==================== CREATE NEW PASSWORD ====================
+async createNewPassword(req, res) {
+  try {
+    const { email, newPassword } = req.body;
 
-            await UserModel.update(user.uuid, {
-                can_reset_password: 0
-            });
+    if (!email || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and new password are required"
+      });
+    }
 
-            res.json({
-                success: true,
-                message: 'New password accepted. Please update it in Firebase/front-end.'
-            });
+    const user = await UserModel.findByEmail(email);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
 
-        } catch (error) {
-            console.log('❌ Set new password error:', error.message);
-            res.status(500).json({
-                success: false,
-                message: 'Failed to set new password',
-                error: error.message
-            });
-        }
-    },
+    if (!user.can_reset_password) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP not verified"
+      });
+    }
+
+    let firebaseUid = user.firebase_uid;
+
+    try {
+      // 🔁 Try updating existing Firebase user
+      await admin.auth().updateUser(firebaseUid, {
+        password: newPassword
+      });
+
+    } catch (err) {
+      // 🔥 HANDLE PROJECT / USER MISMATCH
+      if (err.code === 'auth/user-not-found') {
+        const fbUser = await admin.auth().createUser({
+          email: email,
+          password: newPassword
+        });
+
+        firebaseUid = fbUser.uid;
+
+        await UserModel.update(user.uuid, {
+          firebase_uid: firebaseUid
+        });
+      } else {
+        throw err; // real error → bubble up
+      }
+    }
+
+    // ✅ Clear reset flags
+    await UserModel.update(user.uuid, {
+      can_reset_password: 0,
+      password_reset_otp: null,
+      password_reset_otp_expires_at: null
+    });
+
+    return res.json({
+      success: true,
+      message: "Password reset successful. Please login."
+    });
+
+  } catch (error) {
+    console.error("CREATE NEW PASSWORD ERROR:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reset password",
+      error: error.message
+    });
+  }
+},
 
     // ==================== SEND EMAIL OTP ====================
     // POST /api/auth/send-email-otp
@@ -956,6 +1133,9 @@ const authController = {
             });
         }
     },
+
+
+
 
     // ==================== GET CURRENT USER ====================
     // GET /api/auth/me
