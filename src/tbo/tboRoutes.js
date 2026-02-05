@@ -337,11 +337,13 @@ router.post('/search-by-city', async (req, res) => {
       GuestNationality: nationality,
       PaxRooms: rooms.map(room => ({
         Adults: room.adults,
+        
         Children: room.children || 0,
         ChildrenAges: room.childrenAges || []
       })),
       ResponseTime: 30,
       IsDetailedResponse: true
+      
     };
 
     const response = await axios.post(`${TBO_URL}/HotelAPI/Search`, requestBody);
@@ -359,6 +361,10 @@ router.post('/search-by-city', async (req, res) => {
       amenities: hotel.Facilities || [],
       rating: hotel.TripAdvisorRating,
       reviewCount: hotel.TripAdvisorReviewCount
+      
+      
+      
+      
     }));
 
     res.json({
@@ -366,6 +372,9 @@ router.post('/search-by-city', async (req, res) => {
       searchId: response.data.SearchId,
       count: hotels.length,
       data: hotels
+      
+      
+      
     });
 
   } catch (error) {
@@ -1012,7 +1021,7 @@ router.post('/search-nearby-with-price', async (req, res) => {
     const clientIp =
       req.headers["x-forwarded-for"]?.split(",")[0] ||
       req.ip ||
-      "8.8.8.8";
+      "127.0.0.1";
 
     console.log("Using EndUserIp:", clientIp);
 
@@ -1205,7 +1214,7 @@ router.post('/most-popular-hotels', async (req, res) => {
     const clientIp =
       req.headers["x-forwarded-for"]?.split(",")[0] ||
       req.ip ||
-      "8.8.8.8";
+      "127.0.0.1";
 
     console.log("Using EndUserIp:", clientIp);
 
@@ -1290,7 +1299,6 @@ router.post('/most-popular-hotels', async (req, res) => {
 
       // Popularity Score Logic
       let popularityScore = 0;
-    
 
       if (priceInfo.price) popularityScore += 50;      // Has TBO price
       popularityScore += (hotel.star_rating || 0) * 5; // Star rating
@@ -1323,7 +1331,6 @@ router.post('/most-popular-hotels', async (req, res) => {
       success: true,
       count: finalHotels.length,
       data: finalHotels
-        
     });
 
   } catch (err) {
@@ -1332,7 +1339,6 @@ router.post('/most-popular-hotels', async (req, res) => {
       success: false,
       message: "Failed to fetch most popular hotels",
       error: err.message
-      
     });
   }
 });

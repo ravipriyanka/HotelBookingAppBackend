@@ -24,6 +24,9 @@ const supportRoutes = require('./routes/supportRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
 const savedRoutes = require('./routes/savedRoutes');
 const guestRoutes = require('./routes/guestRoutes');
+const invoiceRoutes = require('./routes/invoice.routes');
+
+const path = require('path');
 
 const app = express();
 
@@ -71,6 +74,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api', notificationRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/user/saved', savedRoutes);
+app.use('/api/invoice', invoiceRoutes);
+app.use('/invoices', express.static(path.join(__dirname, '../invoices')));
 
 // ==================== USER PROTECTED ====================
 app.use('/api/profile', profileRoutes);

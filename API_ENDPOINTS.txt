@@ -51,6 +51,7 @@ Body:
 POST http://localhost:3000/api/auth/verify-otp
 Headers:
     Content-Type: application/json
+    
 Body:
 {
     "firebaseIdToken": "firebase-token-from-frontend",

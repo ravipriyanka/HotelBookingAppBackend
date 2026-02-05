@@ -30,5 +30,9 @@ router.post("/logout", authenticate, authController.logout);
 router.post("/change-password", authenticate, authController.changePassword);
 router.get("/me", authenticate, authController.getCurrentUser);
 
+
+ 
+
+
 module.exports = router;
 

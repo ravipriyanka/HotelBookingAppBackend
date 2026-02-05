@@ -60,6 +60,8 @@ exports.verifyPayment = async (req, res) => {
     if (expectedSignature !== razorpay_signature) {
       console.log("EXPECTED:", expectedSignature);
       console.log("RECEIVED:", razorpay_signature);
+      
+    
 
       return res.status(400).json({
         success: false,
@@ -106,6 +108,7 @@ exports.getPaymentHistory = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch history"
+
     });
   }
 };
